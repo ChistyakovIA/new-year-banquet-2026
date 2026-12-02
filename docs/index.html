@@ -9,9 +9,9 @@
   <title>🎄 Новогодний корпоратив 2027 · Моя узбечка</title>
   <link rel="stylesheet" href="vendor/glisse-0.6.0.css">
   <link rel="stylesheet" href="styles.css?v=20261127-calendar">
-  <link rel="stylesheet" href="dashboard.css?v=service-board">
+  <link rel="stylesheet" href="dashboard.css?v=analytics">
   <link rel="stylesheet" href="grinch.css?v=2">
-  <script type="module" src="app.js?v=confirm-guest-order"></script>
+  <script type="module" src="app.js?v=analytics"></script>
 </head>
 <body>
   <main id="entrance" class="entrance">
@@ -54,6 +54,7 @@
       <a href="#seating" data-nav="seating">Рассадка</a>
       <a href="#catalog" data-nav="catalog">Каталог</a>
       <a href="#extra-orders" data-nav="extra-orders" class="nav-extra-orders">Дозаказать</a>
+      <a href="#analytics" data-nav="analytics" id="analytics-link" hidden>Аналитика</a>
       <a href="#restaurant" data-nav="restaurant" id="restaurant-link" hidden>Для ресторана</a>
     </nav>
     <section id="layout-start" class="panel layout-start" aria-labelledby="layout-start-title" hidden>
@@ -352,12 +353,31 @@
         <div id="extra-order-participants"></div>
       </details>
     </section>
+    <section id="analytics" data-view="analytics" class="panel" aria-labelledby="analytics-title" hidden>
+      <h2 id="analytics-title" tabindex="-1">Аналитика по гостям</h2>
+      <div id="analytics-summary" class="overview-facts" aria-label="Показатели банкета"></div>
+      <div id="analytics-tables" class="analytics-tables" aria-label="Распределение по столам"></div>
+      <div class="analytics-filters">
+        <label>Имя или место<input type="search" id="analytics-search" placeholder="Например, Комков"></label>
+        <label>Стол<select id="analytics-table-filter"><option value="">Оба стола</option><option value="1">Стол 1</option><option value="2">Стол 2</option></select></label>
+        <label>Статус<select id="analytics-status-filter"><option value="">Все гости</option><option value="pending">Ждёт подтверждения</option><option value="unpriced">Есть неизвестная цена</option><option value="missing-hot">Без горячего</option></select></label>
+      </div>
+      <p id="analytics-result-count" role="status"></p>
+      <div class="analytics-scroll" tabindex="0" aria-label="Таблица расходов по гостям">
+        <table class="analytics-table">
+          <thead><tr><th scope="col">Гость</th><th scope="col">Стол / место</th><th scope="col">Заказ</th><th scope="col">Взнос</th><th scope="col">Личное</th><th scope="col">Общее</th><th scope="col">Алкоголь</th><th scope="col">В смете</th><th scope="col">Дозаказ</th></tr></thead>
+          <tbody id="analytics-rows"></tbody>
+        </table>
+      </div>
+      <section id="analytics-detail" hidden></section>
+    </section>
     <section id="restaurant" data-view="restaurant" class="panel" aria-labelledby="restaurant-title" hidden>
       <header class="restaurant-header">
         <div>
           <h2 id="restaurant-title" tabindex="-1">Ведомость подачи для ресторана</h2>
           <p>25 декабря 2026 · «Моя узбечка», Саратов, Соколовая, 10/16</p>
           <p>Два соседних стола · 9 и 6 гостей. Личные порции подаются по номерам мест.</p>
+          <p>Салаты и горячее приносить одним заходом на оба стола. Тёплые напитки подавать с 22:30.</p>
           <p>В ведомости видны предварительные позиции. Их статус указан в списке по гостям.</p>
         </div>
         <button id="restaurant-print" class="primary" type="button">Печать / PDF</button>

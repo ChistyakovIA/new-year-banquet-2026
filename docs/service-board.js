@@ -1,6 +1,5 @@
 const cents = row => row.price_cents == null || row.quantity == null ? null : row.price_cents * row.quantity;
 const money = new Intl.NumberFormat("ru-RU", { style:"currency",currency:"RUB",minimumFractionDigits:0,maximumFractionDigits:2 });
-const stageOf = row => row.stage === "drink" ? "welcome" : row.stage;
 const seatsFor = (plan, table) => table === 1 ? plan.seats.slice(0,9) : plan.seats.slice(9);
 const dishKey = name => name?.toLocaleLowerCase("ru-RU").replaceAll("ё","е").trim();
 
@@ -11,7 +10,7 @@ export function orderSource(row, wish) {
   return requested.some(name => name && dishKey(name) === dishKey(row.name)) ? "guest" : null;
 }
 
-export function installServiceBoard({ get, element, photoFor, personalEntries, tableMenuStages, sharedSplit }) {
+export function installServiceBoard({ get, element, photoFor, personalEntries, tableMenuStages, sharedSplit, servingPhase:stageOf }) {
   const stages = [["welcome","К 18:00","Стол накрыт"], ...tableMenuStages.slice(1)];
   let data, table = 1, activeStage = "welcome", guestId = null, opener;
   const dialog = get("service-dialog");
@@ -59,7 +58,7 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
         grouped.get(item.name)?.items.push(item);
       }
     }
-    return [...(stage === "welcome" ? allShared(table) : []), ...grouped.values()];
+    return [...allShared(table).filter(row => stageOf(row) === stage), ...grouped.values()];
   }
 
   function imageFor(name) {
@@ -205,14 +204,12 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
       if (memo) board.append(element("p",memo,"restaurant-memo"));
       for (const [key,time,label] of stages) {
         const rows = [];
-        if (key === "welcome") {
-          for (const row of allShared(number)) {
+          for (const row of allShared(number).filter(item => stageOf(item) === key)) {
             const pending = row.quantity == null;
             rows.push([pending ? "Бар · согласовать" : row.kind === "alcohol" ? "На стол · бар" :
-              row.category === "drink" ? "На стол · вода и напитки" : "В центр стола",
+              key === "tea" ? "На стол · подать тёплым" : row.category === "drink" ? "На стол · вода и напитки" : "В центр стола",
               row.name,qty(row)]);
           }
-        }
         for (const id of seated) {
           for (const row of ordersAt(id).filter(item => stageOf(item) === key)) {
             rows.push(["Место " + place(id) + " · " + guestName(id),dishWithSource(row),qty(row)]);

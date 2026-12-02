@@ -1,4 +1,4 @@
-import { menus } from "./menu-data.js";
+import { tableMenuStages } from "./serving-plan.js";
 
 export const eventTitle = "🎄 Новогодний корпоратив";
 export const eventLocation = "Ресторан «Моя узбечка», Саратов, Соколовая улица, 10/16";
@@ -12,9 +12,10 @@ export const calendarDescription = [
   "Карта: https://yandex.com/maps/org/moya_uzbechka/28586833407/",
   "",
   "🕒 Программа по времени Саратова (UTC+4)",
-  ...menus[0][0].map(([time, name]) => `${time} · ${name}`),
+  ...tableMenuStages.map(([,time,name]) => `${time} · ${name}`),
+  "23:00–00:00 · Дискотека",
   "",
-  "🍽 Меню, рассадка и пожелания участников",
+  "🍽 Меню и рассадка",
   eventSite
 ].join("\n");
 

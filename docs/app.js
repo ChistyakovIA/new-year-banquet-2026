@@ -2,9 +2,10 @@ import { accountEmail, loginPassword } from "./login.js";
 import { catalogPhoto, loadCatalogGroups, setCatalogAccess, wishCatalog } from "./catalog.js?v=portions";
 import { installExtraOrders } from "./extra-orders.js?v=categories";
 import { installPersonalOrders } from "./personal-orders.js?v=confirm-guest-order";
-import { installTableMenu, tableMenuStages } from "./table-menu.js?v=confirm-guest-order";
+import { installTableMenu, tableMenuStages } from "./table-menu.js?v=analytics";
+import { servingPhase, servingZone } from "./serving-plan.js";
 import { menus, photos } from "./menu-data.js";
-import { googleCalendarUrl, calendarHref, animateChange, drinkGroups, tableZones } from "./event.js?v=dashboard-1";
+import { googleCalendarUrl, calendarHref, animateChange, drinkGroups, tableZones } from "./event.js?v=analytics";
 import { supabaseUrl, supabasePublishableKey } from "./config.js?v=20261127-catalog";
 import { drinkPreferences, orderMetrics, tablePortions } from "./overview.js?v=tables-9-6";
 import { seatingRows, seatingReview } from "./planning.js?v=final-menu";
@@ -543,6 +544,7 @@ function renderSeating() {
     || (selectedMenu === snapshot?.plan.menu ? snapshot.plan.assignments : {});
   const serving = get("table-serving");
   const servedStages = snapshot.table_menu ? tableMenuStages.map(([, time, title]) => [time, title]) : programStages();
+  if (selectedStage >= servedStages.length) selectedStage = 0;
   serving.replaceChildren(...servedStages.map(([time, title], index) => new Option(time + " · " + title, index)));
   serving.value = selectedStage;
   const groupOf = id => {
@@ -588,17 +590,11 @@ function renderSeating() {
     if (!snapshot.table_menu) return tableZones(rowsFor(selectedMenu, selectedStage), servingDrinks(selectedStage))
       .map(zone => ({ ...zone, rows: tablePortions(zone.rows, table, tableCount) }));
     const stage = tableMenuStages[selectedStage][0];
-    const current = snapshot.table_menu.serving.filter(row => row.table === table + 1);
-    const shared = snapshot.table_menu.rows.filter(row => row.table === table + 1 && row.quantity != null);
-    const drinks = current.filter(row => stage === "welcome" && row.stage === "drink" || stage === "tea" && row.stage === "tea")
-      .concat(stage === "welcome" ? shared.filter(row => row.category === "drink") : []);
-    const food = current.filter(row => row.stage === stage && row.stage !== "tea")
-      .concat(stage === "welcome" ? shared.filter(row => row.kind === "food" && row.category !== "drink") : []);
-    return [
-      { name:"Безалкогольные напитки", rows:drinks.map(row => [row.name,row.quantity,undefined,undefined,row.unit]) },
-      { name:"Блюда этой подачи", rows:food.map(row => [row.name,row.quantity,undefined,undefined,row.unit]) },
-      { name:"Алкоголь", rows:(stage === "welcome" ? shared.filter(row => row.kind === "alcohol") : []).map(row => [row.name,row.quantity]) }
-    ];
+    const current = [...snapshot.table_menu.serving,...snapshot.table_menu.rows]
+      .filter(row => row.table === table + 1 && row.quantity != null && servingPhase(row) === stage);
+    return [["drink","Безалкогольные напитки"],["food","Блюда этой подачи"],["alcohol","Алкоголь"]]
+      .map(([key,name]) => ({name,rows:current.filter(row => servingZone(row) === key)
+        .map(row => [row.name,row.quantity,undefined,undefined,row.unit])}));
   };
   const zoneLabels = ["Без алкоголя", "Блюда", snapshot.table_menu ? "Алкоголь" : "Другие напитки"];
   const splits = tableRows;
@@ -934,8 +930,8 @@ function showView(scroll = true) {
   const raw = legacy && !snapshot?.admin ? "menu" : ["history", "wishes"].includes(fragment) ? "menu" : fragment;
   const personalAnchor = raw === "personal-orders" && snapshot?.admin;
   const servingAnchor = /^serving-step-[0-4]$/.test(raw);
-  const known = ["overview", "menu", "program", "beverage-editor", "seating", "organizer", "catalog", "extra-orders", "restaurant"].includes(raw)
-    && (!["organizer","restaurant"].includes(raw) || snapshot?.admin);
+  const known = ["overview", "menu", "program", "beverage-editor", "seating", "organizer", "catalog", "extra-orders", "restaurant", "analytics"].includes(raw)
+    && (!["organizer","restaurant","analytics"].includes(raw) || snapshot?.admin);
   const target = personalAnchor ? "personal-orders" : servingAnchor ? "program" : known ? raw : "overview";
   const panel = get(target);
   const view = personalAnchor ? "overview" : target === "beverage-editor" ? "menu" : panel.dataset.view;
@@ -974,6 +970,7 @@ function renderOnline() {
   get("wishes").hidden = true;
   get("restaurant").hidden = !snapshot?.admin || !snapshot.table_menu;
   get("restaurant-link").hidden = get("restaurant").hidden;
+  get("analytics").hidden = get("analytics-link").hidden = !snapshot?.admin || !snapshot.table_menu;
   get("confirm-guest-link").hidden = !snapshot?.admin;
   get("menu-archive").hidden = !snapshot?.admin;
   get("organizer").hidden = !snapshot?.admin;
@@ -1428,7 +1425,7 @@ const personalOrders = installPersonalOrders({
   }
 });
 const tableMenu = installTableMenu({
-  get, element, loadCatalogGroups,
+  get, element, loadCatalogGroups, describeWish, drinkGroups,
   photoFor: name => photos[name] || servingPhotos[name] || catalogPhoto(name),
   async persist(rows, revision) {
     if (!snapshot?.admin || !client) return {code:"42501"};

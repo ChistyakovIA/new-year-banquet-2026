@@ -183,7 +183,29 @@ button.service-dish:hover { color: #163629; border-color: #4a765d; background: #
 .restaurant-table th { color: #264536; background: #edf3ea; }
 .restaurant-table :is(th,td):first-child { width: 32%; }
 .restaurant-phase :is(th,td):last-child { width: 23%; }
+.analytics-tables, .analytics-details-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.analytics-table-card { padding: .85rem 1rem; border: 1px solid #cddacd; border-radius: .75rem; background: #edf3e9; }
+.analytics-table-card h3, .analytics-table-card p { margin: .24rem 0; }
+.analytics-table-card strong { font-size: 1.25rem; }
+.analytics-table-card meter { display: block; width: 100%; height: .85rem; margin-block: .45rem; accent-color: #275f47; }
+.analytics-filters { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin-top: 1rem; }
+.analytics-filters label { display: grid; gap: .25rem; min-width: 9rem; }
+.analytics-filters :is(input,select) { min-height: 44px; width: 100%; }
+.analytics-scroll { overflow: auto; border: 1px solid #cad5c9; border-radius: .65rem; }
+.analytics-table { min-width: 62rem; width: 100%; border-collapse: collapse; font-size: .88rem; }
+.analytics-table :is(th,td) { padding: .48rem .55rem; text-align: left; border-bottom: 1px solid #dbe3d8; }
+.analytics-table thead th { background: #e6efe5; }
+.analytics-table tr > :first-child { position: sticky; left: 0; background: #f8faf5; z-index: 1; }
+.analytics-table th button { min-height: 38px; text-align: left; padding: .3rem .45rem; }
+.analytics-table tbody tr:nth-child(even) { background: #f2f6ef; }
+#analytics-detail { margin-top: 1rem; padding-top: .65rem; border-top: 2px solid #bed0bd; scroll-margin-top: 8rem; }
+.analytics-detail-group { padding: .65rem .85rem; background: #f0f4eb; border-radius: .6rem; }
+.analytics-detail-group h4 { margin: .2rem 0; }
+.analytics-detail-group ul { padding-inline-start: 1.2rem; margin: .45rem 0; }
+.analytics-detail-group li { padding-block: .15rem; overflow-wrap: anywhere; }
 @media (max-width: 550px) {
+  .analytics-tables, .analytics-details-grid { grid-template-columns: 1fr; }
+  .analytics-filters label { flex: 1 1 10rem; }
   .service-stages { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .service-stages button:first-child { grid-column: 1 / -1; min-height: 48px; }
   .service-dish-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; }

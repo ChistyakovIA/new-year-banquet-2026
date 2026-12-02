@@ -1,16 +1,12 @@
-import { installServiceBoard } from "./service-board.js?v=confirm-guest-order";
+import { installServiceBoard } from "./service-board.js?v=analytics";
+import { servingPhase, tableMenuStages } from "./serving-plan.js";
+import { installGuestAnalytics } from "./guest-analytics.js";
+export { tableMenuStages };
 
 const rubles = new Intl.NumberFormat("ru-RU", {
   style: "currency", currency: "RUB", maximumFractionDigits: 2
 });
 const money = cents => rubles.format(cents / 100);
-export const tableMenuStages = [
-  ["welcome", "18:00–19:00", "Сбор гостей · общие закуски и напитки"],
-  ["salad", "19:00–19:45", "Салаты"],
-  ["soup", "19:45–20:30", "Первая горячая подача"],
-  ["hot", "21:30–22:00", "Основные горячие блюда"],
-  ["tea", "22:30–23:00", "Чай"]
-];
 const normalized = value => value.toLowerCase().replaceAll("ё", "е").trim();
 const cost = row => row.price_cents == null || row.quantity == null ? null : row.price_cents * row.quantity;
 const tableIds = (snapshot, table) => table === 1 ? snapshot.plan.seats.slice(0, 9) : snapshot.plan.seats.slice(9);
@@ -22,7 +18,7 @@ export function sharedSplit(row, seated) {
   return new Map(ids.map((id, place) => [id, Math.floor(total / ids.length) + Number(place < total % ids.length)]));
 }
 
-export function installTableMenu({ get, element, loadCatalogGroups, persist, photoFor }) {
+export function installTableMenu({ get, element, loadCatalogGroups, persist, photoFor, describeWish, drinkGroups }) {
   const panel = get("current-table-menu");
   const form = get("shared-menu-form");
   const guests = get("shared-menu-guest-list");
@@ -57,10 +53,12 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
     return control;
   }
 
-  const board = installServiceBoard({get,element,photoFor,personalEntries,tableMenuStages,sharedSplit});
+  const board = installServiceBoard({get,element,photoFor,personalEntries,tableMenuStages,sharedSplit,servingPhase});
+  const analytics = installGuestAnalytics({get,element,personalEntries,sharedSplit,describeWish,drinkGroups});
 
   function renderList() {
     board.render(snapshot);
+    analytics.render(snapshot);
     if (!snapshot?.table_menu) return;
     const personal = (snapshot.admin ? snapshot.plan.seats : [snapshot.member]).flatMap(personalEntries);
     const shared = snapshot.table_menu.rows.filter(row => row.kind === "food" || (row.guest_ids ?? []).some(id => tableIds(snapshot,row.table).includes(id)));
