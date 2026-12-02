@@ -223,6 +223,9 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
     data = snapshot?.table_menu ? snapshot : null;
     if (!data) {
       if (dialog.open) dialog.close();
+      opener = null;
+      get("service-dialog-content").replaceChildren();
+      filter.replaceChildren();
       get("table-menu-content").replaceChildren();
       get("restaurant-content").replaceChildren();
       return;
@@ -234,3 +237,4 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
     renderRestaurant();
   }};
 }
+
