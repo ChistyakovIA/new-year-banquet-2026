@@ -22,6 +22,7 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
   const choices = byId("extra-order-choices");
   const catalog = byId("extra-order-catalog");
   const search = byId("extra-order-search");
+  const categories = byId("extra-order-category");
   const catalogStatus = byId("extra-order-catalog-status");
   const name = byId("extra-order-name");
   const quantity = byId("extra-order-quantity");
@@ -33,10 +34,11 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
   let selected;
   let pending;
   let busy = false;
+  let loading = false;
 
   function setBusy(value) {
     busy = value;
-    for (const field of [name, quantity, price, search, add]) field.disabled = value;
+    for (const field of [name, quantity, price, search, categories, add]) field.disabled = value;
   }
 
   function renderVolume() {
@@ -48,15 +50,14 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
     if (!groups || !session()) return;
     const query = normalized(search.value);
     choices.replaceChildren();
-    if (!query) {
-      catalogStatus.textContent = "Введите название блюда или напитка.";
-      return;
-    }
-    const matches = groups.flatMap(({ category, items }) => items.filter(([title]) =>
+    const visible = categories.value ? groups.filter(group => group.category === categories.value) : groups;
+    const matches = visible.flatMap(({ category, items }) => items.filter(([title]) =>
       normalized(title).includes(query)).map(([title, cost, , volume]) => ({ title, cost, volume, category })));
     catalogStatus.textContent = matches.length === 0 ? "Совпадений нет. Название можно ввести вручную." :
-      matches.length > 12 ? "Первые 12 совпадений. Уточните название для поиска." : "";
-    for (const item of matches.slice(0, 12)) {
+      !query && !categories.value ? "Выберите раздел, чтобы увидеть все его позиции." : "";
+    const show = (limit = 18) => {
+      choices.replaceChildren();
+      for (const item of matches.slice(0, limit)) {
       const choose = button("", () => {
         if (busy) return;
         selected = item;
@@ -69,23 +70,34 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
       choose.append(element("strong", item.title),
         element("small", item.category + (item.volume ? " · " + item.volume + " мл" : "") + " · " + money(item.cost * 100)));
       choices.append(choose);
-    }
+      }
+      if (matches.length > limit) choices.append(button("Показать ещё", () => show(limit + 18)));
+    };
+    show();
   }
 
   async function openCatalog() {
+    if (!session() || loading) return;
+    if (groups) { renderChoices(); return; }
+    loading = true;
     catalogStatus.textContent = "Загружаем каталог…";
     try {
       groups = await loadCatalog();
+      categories.replaceChildren(new Option("Все разделы", ""),
+        ...groups.map(group => new Option(group.category, group.category)));
       renderChoices();
     } catch {
       if (!session()) return;
       catalogStatus.textContent = "Каталог не загрузился. Название можно ввести вручную.";
       choices.replaceChildren(button("Повторить загрузку", openCatalog));
+    } finally {
+      loading = false;
     }
   }
 
   catalog.addEventListener("toggle", () => { if (catalog.open && session()) void openCatalog(); });
   search.addEventListener("input", renderChoices);
+  categories.addEventListener("change", renderChoices);
   name.addEventListener("input", () => {
     if (!selected || name.value.trim() === selected.title) return;
     if (Number(price.value) === selected.cost) price.value = "";
@@ -103,10 +115,15 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
       name.focus();
       return;
     }
+    if (price.value === "" || !price.checkValidity()) {
+      status.textContent = "Укажите фактическую цену за порцию.";
+      price.focus();
+      return;
+    }
     const fields = {
       order_name: title,
       order_quantity: Number(quantity.value),
-      order_price_cents: price.value === "" ? null : Math.round(Number(price.value) * 100),
+      order_price_cents: Math.round(Number(price.value) * 100),
       order_volume_ml: selected?.title === title ? selected.volume ?? null : null
     };
     const key = JSON.stringify(fields);
@@ -120,7 +137,8 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
       pending = null;
       form.reset();
       selected = null;
-      catalog.open = false;
+      catalog.open = true;
+      renderChoices();
       renderVolume();
       status.textContent = "Дозаказ записан.";
       await refresh();
@@ -194,7 +212,7 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
 
   function reset() {
     form.reset();
-    catalog.open = false;
+    catalog.open = true;
     selected = null;
     pending = null;
     setBusy(false);
@@ -207,5 +225,5 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
     byId("all-extra-orders").hidden = true;
   }
 
-  return { render, reset };
+  return { render, reset, openCatalog };
 }

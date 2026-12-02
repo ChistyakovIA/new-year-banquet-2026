@@ -9,9 +9,9 @@
   <title>🎄 Новогодний корпоратив 2027 · Моя узбечка</title>
   <link rel="stylesheet" href="vendor/glisse-0.6.0.css">
   <link rel="stylesheet" href="styles.css?v=20261127-calendar">
-  <link rel="stylesheet" href="dashboard.css?v=11">
+  <link rel="stylesheet" href="dashboard.css?v=12">
   <link rel="stylesheet" href="grinch.css?v=2">
-  <script type="module" src="app.js?v=tables-9-6"></script>
+  <script type="module" src="app.js?v=final-table-menu"></script>
 </head>
 <body>
   <main id="entrance" class="entrance">
@@ -52,7 +52,6 @@
       <a href="#overview" data-nav="overview">Сводка</a>
       <a href="#menu" data-nav="menu">Меню и подача</a>
       <a href="#seating" data-nav="seating">Рассадка</a>
-      <a href="#wishes" data-nav="wishes">Пожелания</a>
       <a href="#catalog" data-nav="catalog">Каталог</a>
       <a href="#extra-orders" data-nav="extra-orders" class="nav-extra-orders">Дозаказать</a>
     </nav>
@@ -61,7 +60,7 @@
       <p class="muted">Стол 1 на 9 гостей, стол 2 на 6 гостей. Ниже — предпочтения по напиткам за каждым столом.</p>
       <div id="layout-start-summary" class="table-preferences" aria-label="Предпочтения по напиткам"></div>
       <div class="actions">
-        <a class="compare-shortcut" href="#menu">Перейти к сравнению меню</a>
+        <a class="compare-shortcut" href="#menu">Открыть меню и подачу</a>
         <a class="compare-shortcut" href="#seating">Посмотреть места</a>
       </div>
     </section>
@@ -86,14 +85,14 @@
         <section class="panel" aria-labelledby="money-title">
           <h2 id="money-title">Деньги</h2>
           <div id="payments"></div>
-          <h3>Смета выбранного меню</h3>
+          <h3>Смета по столам</h3>
           <div id="estimate"></div>
-          <a href="#menu">Сравнить варианты меню</a>
+          <a href="#menu">Открыть расчёт по столам</a>
         </section>
         <section class="panel" aria-labelledby="portions-title">
           <h2 id="portions-title">Еда и подача</h2>
           <div id="serving-analytics"></div>
-          <a href="#program">Открыть программу подачи</a>
+          <a href="#menu">Открыть программу подачи</a>
         </section>
         <section class="panel" aria-labelledby="preferences-title">
           <h2 id="preferences-title">Напитки гостей</h2>
@@ -134,7 +133,36 @@
       </section>
     </section>
     <section id="menu" data-view="menu" class="panel" aria-labelledby="menu-title">
-      <h2 id="menu-title" tabindex="-1">Четыре варианта меню</h2>
+      <h2 id="menu-title" tabindex="-1">Меню и подача</h2>
+      <div id="current-table-menu" hidden>
+        <p id="table-menu-budget"></p>
+        <p><a href="#extra-orders" id="table-menu-extra-link">Записать личный дозаказ</a></p>
+        <div id="table-menu-content"></div>
+        <section id="shared-menu-editor" hidden aria-labelledby="shared-title">
+          <h3 id="shared-title">Общие закуски и алкоголь</h3>
+          <p>Закуски делятся на весь стол. Алкоголь — на отмеченных гостей. Итог считается по количеству и цене за единицу.</p>
+          <ul id="shared-menu-actions"></ul>
+          <form id="shared-menu-form">
+            <div class="personal-order-fields">
+              <label>Стол<select name="table"><option value="1">Стол 1</option><option value="2">Стол 2</option></select></label>
+              <label>Что делим<select name="kind"><option value="food">Общая закуска</option><option value="alcohol">Алкоголь</option></select></label>
+              <label>Позиция<input name="name" maxlength="150" required></label>
+              <label>Количество<input name="quantity" type="number" min="1" max="999" step="1" placeholder="Если известно"></label>
+              <label>Единица<input name="unit" value="порция" maxlength="30" required></label>
+              <label>Цена за единицу, ₽<input name="price" type="number" min="0" max="99999.99" step="0.01" placeholder="Если известна"></label>
+            </div>
+            <p id="shared-menu-food-hint" class="muted">Стоимость закуски распределится поровну между всеми за столом.</p>
+            <fieldset id="shared-menu-guest-list" aria-label="Участники расчёта по алкоголю" hidden></fieldset>
+            <div class="actions">
+              <button id="shared-menu-submit" class="primary" type="submit">Добавить общую позицию</button>
+              <button id="shared-menu-reset" type="button">Очистить форму</button>
+            </div>
+          </form>
+          <p id="shared-menu-status" role="status"></p>
+        </section>
+      </div>
+      <details id="menu-archive" hidden>
+      <summary>Архив четырёх исходных вариантов</summary>
       <div class="menu-layout-context">
         <p id="menu-layout-label"></p>
         <a href="#seating">Изменить формат</a>
@@ -165,8 +193,10 @@
         <button id="reset-menu" type="button">Сбросить черновик меню</button>
         <button id="show-plan" type="button" hidden>Открыть утверждённое меню</button>
       </div>
+      <p><a href="#program">Просмотреть подачу архивного меню</a></p>
+      </details>
     </section>
-    <section id="program" data-view="menu" class="panel" aria-labelledby="program-title">
+    <section id="program" data-view="menu" class="panel" aria-labelledby="program-title" hidden>
       <a class="menu-back" href="#menu">К сравнению меню</a>
       <h2 id="program-title" tabindex="-1">Программа и подача</h2>
       <p id="program-menu"></p>
@@ -201,7 +231,11 @@
       <h2 id="seats-title" tabindex="-1">Рассадка на 15 гостей</h2>
       <p id="seats-status">Выберите место, чтобы открыть карточку. Имена участников доступны после входа.</p>
       <p id="seating-edit" hidden><button id="edit-seating" type="button">Изменить план</button></p>
-      <p id="seating-approve" hidden><a href="#organizer">К утверждению плана</a></p>
+      <div id="seating-approve" class="actions" hidden>
+        <button id="publish-seats" class="primary" type="button">Утвердить места</button>
+        <button id="discard-seats" type="button">Отменить перестановку</button>
+        <p id="seating-save-status" role="status"></p>
+      </div>
       <div class="seating-tools">
         <label>Подача на столе<select id="table-serving"></select></label>
         <div id="seat-filter" class="seat-filters" role="group" aria-label="Предпочтения по напиткам"></div>
@@ -239,7 +273,7 @@
       </form>
       <p id="wish-status" role="status"></p>
     </section>
-    <section id="organizer" data-view="wishes" class="panel" hidden aria-labelledby="organizer-title">
+    <section id="organizer" data-view="organizer" class="panel" hidden aria-labelledby="organizer-title">
       <h2 id="organizer-title">Утверждение плана</h2>
       <p>В план войдут открытый вариант меню, цены и порции, сервисный сбор, черновик рассадки и распределение блюд. Личные дозаказы видны только в черновике и личных пожеланиях.</p>
       <div id="votes"></div>
@@ -276,16 +310,19 @@
         <p>25 декабря, Саратов, ул. Соколовая, 10/16. Сначала закажите у официанта, затем запишите здесь то, что взяли сверх утверждённого меню. Личный дозаказ оплачивается отдельно.</p>
       </div>
       <form id="extra-order-form">
-        <details id="extra-order-catalog">
+        <details id="extra-order-catalog" open>
           <summary>Выбрать из каталога</summary>
-          <label>Поиск по каталогу<input id="extra-order-search" type="search" maxlength="100"></label>
+          <div class="extra-order-fields">
+            <label>Раздел меню<select id="extra-order-category"><option value="">Все разделы</option></select></label>
+            <label>Поиск по каталогу<input id="extra-order-search" type="search" maxlength="100" placeholder="По желанию"></label>
+          </div>
           <p id="extra-order-catalog-status" class="muted" role="status"></p>
           <div id="extra-order-choices" class="extra-order-choices"></div>
         </details>
         <div class="extra-order-fields">
           <label>Блюдо или напиток<input id="extra-order-name" maxlength="120" required></label>
           <label>Количество<input id="extra-order-quantity" type="number" min="1" max="200" step="1" value="1" required></label>
-          <label>Цена за порцию, ₽<input id="extra-order-price" type="number" min="0" max="100000" step="0.01" placeholder="Если известна"></label>
+          <label>Цена за порцию, ₽<input id="extra-order-price" type="number" min="0" max="100000" step="0.01" required></label>
         </div>
         <p id="extra-order-volume" class="muted" hidden></p>
         <button id="extra-order-add" class="primary" type="submit">Записать дозаказ</button>

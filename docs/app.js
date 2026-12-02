@@ -1,12 +1,13 @@
 import { accountEmail, loginPassword } from "./login.js";
 import { catalogPhoto, loadCatalogGroups, setCatalogAccess, wishCatalog } from "./catalog.js?v=portions";
-import { installExtraOrders } from "./extra-orders.js";
+import { installExtraOrders } from "./extra-orders.js?v=categories";
 import { installPersonalOrders } from "./personal-orders.js";
+import { installTableMenu, tableMenuStages } from "./table-menu.js";
 import { menus, photos } from "./menu-data.js";
 import { googleCalendarUrl, calendarHref, animateChange, drinkGroups, tableZones } from "./event.js?v=dashboard-1";
 import { supabaseUrl, supabasePublishableKey } from "./config.js?v=20261127-catalog";
 import { drinkPreferences, orderMetrics, tablePortions } from "./overview.js?v=tables-9-6";
-import { seatingRows, seatingReview, suggestSeats } from "./planning.js?v=tables-9-6";
+import { seatingRows, seatingReview } from "./planning.js?v=final-menu";
 import { servingPhotos } from "./serving-photos.js";
 
 const tableCount = 2;
@@ -139,8 +140,8 @@ function overviewMeter(label, amount, max, value) {
 
 function renderOverview() {
   renderLayoutSummary();
-  const stages = selectedMenu == null ? [] : programStages();
-  const metrics = selectedMenu == null ? null :
+  const stages = selectedMenu == null || snapshot.table_menu ? [] : programStages();
+  const metrics = !stages.length ? null :
     orderMetrics(stages.map((_, i) => rowsFor(selectedMenu, i)), rowsFor(selectedMenu, 6), drafts[selectedMenu].fee);
   const fund = snapshot.admin ? snapshot.funding : null;
   const money = get("payments");
@@ -164,8 +165,10 @@ function renderOverview() {
   const cards = [
     ["Гостей", String(guestCount), layoutLabel],
     ["Бюджет", rubles(budget), rubles(budget / guestCount) + " с участника"],
-    ["Смета", metrics ? rubles(metrics.total) : "—", metrics ? menuLabel(selectedMenu) : "Меню ещё не выбрано"],
-    ["Еда на гостя", metrics ? currency.format(metrics.weight / guestCount) + " г" : "—", "По указанным граммовкам"]
+    ...(snapshot.table_menu ? [] : [
+      ["Смета", metrics ? rubles(metrics.total) : "—", metrics ? menuLabel(selectedMenu) : "Меню ещё не выбрано"],
+      ["Еда на гостя", metrics ? currency.format(metrics.weight / guestCount) + " г" : "—", "По указанным граммовкам"]
+    ])
   ];
   get("overview-facts").replaceChildren(...cards.map(([label, value, caption]) => {
     const card = element("div", null, "overview-fact");
@@ -174,10 +177,10 @@ function renderOverview() {
   }));
   get("estimate").replaceChildren(...(metrics ? ["Блюда", "Алкоголь", "Безалкогольные", "Сервисный сбор"].map((label, i) =>
     overviewMeter(label, metrics.categories[i], metrics.total, rubles(metrics.categories[i])))
-    : [element("p", "Выберите вариант, чтобы увидеть смету.", "muted")]));
+    : [element("p", snapshot.table_menu ? "Личные позиции, общие закуски и доли по алкоголю." : "Выберите вариант, чтобы увидеть смету.", "muted")]));
   const weight = get("serving-analytics");
   weight.replaceChildren(metrics ? element("p", (metrics.weight / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " кг еды всего", "overview-total")
-    : element("p", "Подача и вес еды зависят от выбранного меню.", "muted"),
+    : element("p", snapshot.table_menu ? "Подача по времени и по столам." : "Подача и вес еды зависят от выбранного меню.", "muted"),
     ...stages.map(([time, label], i) => {
       const row = overviewMeter(time.slice(0, 5) + " · " + label, metrics.weights[i], Math.max(...metrics.weights),
         metrics.weights[i] ? currency.format(metrics.weights[i] / guestCount) + " г/гостя" : "—");
@@ -213,7 +216,8 @@ function renderOverview() {
       : "Собранных взносов хватает на выбранную смету."] : []),
     ...(snapshot.admin ? ["Пожеланий сохранено · " + snapshot.wishes.length + " из " + guestCount + "."] : [])
   ];
-  get("overview-checks").replaceChildren(...issues.map(line => element("li", line)));
+  const currentIssues = ["Для части гостей конкретный выбор ещё не указан.", "Количество и стоимость алкоголя уточняются.", "Ограничения по блюдам указаны в расчёте по столам."];
+  get("overview-checks").replaceChildren(...(snapshot.table_menu ? currentIssues : issues).map(line => element("li", line)));
 }
 
 function changeDish(stage, index, quantity, price) {
@@ -538,7 +542,8 @@ function renderSeating() {
   const assignmentSet = planDraft?.assignments[selectedMenu]
     || (selectedMenu === snapshot?.plan.menu ? snapshot.plan.assignments : {});
   const serving = get("table-serving");
-  serving.replaceChildren(...programStages().map(([time, title], index) => new Option(time + " · " + title, index)));
+  const servedStages = snapshot.table_menu ? tableMenuStages.map(([, time, title]) => [time, title]) : programStages();
+  serving.replaceChildren(...servedStages.map(([time, title], index) => new Option(time + " · " + title, index)));
   serving.value = selectedStage;
   const groupOf = id => {
     const record = snapshot?.guests.find(person => person.id === id);
@@ -579,8 +584,22 @@ function renderSeating() {
     control.append(number, element("strong", nameOf(id)));
     return control;
   });
-  const zones = tableZones(rowsFor(selectedMenu, selectedStage), servingDrinks(selectedStage));
-  const zoneLabels = ["Без алкоголя", "Блюда", "Другие напитки"];
+  const zonesFor = table => {
+    if (!snapshot.table_menu) return tableZones(rowsFor(selectedMenu, selectedStage), servingDrinks(selectedStage))
+      .map(zone => ({ ...zone, rows: tablePortions(zone.rows, table, tableCount) }));
+    const stage = tableMenuStages[selectedStage][0];
+    const current = snapshot.table_menu.serving.filter(row => row.table === table + 1);
+    const shared = snapshot.table_menu.rows.filter(row => row.table === table + 1 && row.quantity != null);
+    const drinks = current.filter(row => stage === "welcome" && row.stage === "drink" || stage === "tea" && row.stage === "tea");
+    const food = current.filter(row => row.stage === stage && row.stage !== "tea")
+      .concat(stage === "welcome" ? shared.filter(row => row.kind === "food") : []);
+    return [
+      { name:"Безалкогольные напитки", rows:drinks.map(row => [row.name,row.quantity]) },
+      { name:"Блюда этой подачи", rows:food.map(row => [row.name,row.quantity]) },
+      { name:"Алкоголь", rows:(stage === "welcome" ? shared.filter(row => row.kind === "alcohol") : []).map(row => [row.name,row.quantity]) }
+    ];
+  };
+  const zoneLabels = ["Без алкоголя", "Блюда", snapshot.table_menu ? "Алкоголь" : "Другие напитки"];
   const splits = tableRows;
   const tables = splits.map(([start, middle, end], table) => {
     const room = element("section", null, "seating-table");
@@ -590,8 +609,8 @@ function renderSeating() {
     bottom.append(...buttons.slice(middle, end));
     const surface = element("div", null, "table banquet-table");
     const zoneControls = element("div", null, "table-zones");
-    zones.forEach((zone, index) => {
-      const rows = tablePortions(zone.rows, table, tableCount).filter(row => row[1] > 0);
+    zonesFor(table).forEach((zone, index) => {
+      const rows = zone.rows.filter(row => row[1] > 0);
       const control = button(null, () => {
         selectedTable = table;
         selectedZone = index;
@@ -625,11 +644,11 @@ function renderSeating() {
   });
   get("seats").replaceChildren(...tables);
   const tableDetail = get("table-detail");
-  const zone = zones[selectedZone];
-  const portions = tablePortions(zone.rows, selectedTable, tableCount).filter(row => row[1] > 0);
+  const zone = zonesFor(selectedTable)[selectedZone];
+  const portions = zone.rows.filter(row => row[1] > 0);
   const tableLabel = "Стол " + (selectedTable + 1);
   tableDetail.replaceChildren(element("h3", tableLabel + " · " + zone.name),
-    element("p", "Пример сервировки пропорционально числу мест.", "muted"));
+    element("p", snapshot.table_menu ? "Позиции для выбранной подачи." : "Пример сервировки пропорционально числу мест.", "muted"));
   if (portions.length) {
     const list = element("ul");
     for (const [name, quantity, , grams] of portions) {
@@ -637,8 +656,8 @@ function renderSeating() {
     }
     tableDetail.append(list);
   } else if (selectedMenu == null) {
-    const link = element("a", "Выбрать меню на таймлайне");
-    link.href = "#program";
+    const link = element("a", "Посмотреть меню и подачу");
+    link.href = "#menu";
     tableDetail.append(link);
   } else tableDetail.append(element("p", "Для этой зоны в текущем меню нет позиций."));
   setText("seats-status", planDraft ? "Черновик организатора. Выберите два места, чтобы поменять гостей."
@@ -656,14 +675,6 @@ function renderSeating() {
     });
     card.append(list);
   }
-  const ownButton = !planDraft ? button("Предложить это место", () => {
-    fields.seat.value = String(selectedSeat + 1);
-    wishDirty = true;
-    location.hash = "wishes";
-    showView(false);
-    fields.seat.focus({ preventScroll: true });
-  }) : null;
-  if (ownButton) card.append(ownButton);
   if (planDraft) {
     const swap = element("select");
     const label = element("label", "Поменять местами с");
@@ -681,8 +692,8 @@ function renderSeating() {
     card.append(label);
   }
   const allocation = get("allocation");
-  allocation.hidden = selectedMenu == null;
-  if (selectedMenu == null) {
+  allocation.hidden = selectedMenu == null || Boolean(snapshot.table_menu);
+  if (allocation.hidden) {
     allocation.replaceChildren();
     renderSeatingReview(order, tableCount);
     return;
@@ -725,27 +736,20 @@ function renderSeatingReview(order, tableCount) {
   if (panel.hidden) return;
   const requests = snapshot.wishes;
   const { checks, adjacent, strong } = seatingReview(order, tableCount, requests, snapshot.guests);
+  const decisions = snapshot.table_menu?.seating_decisions ?? {};
+  const outcome = ({wish,type,met}) => decisions[wish.guest_id + ":" + type] ?? (met ? "Учтено" : "Пока не учтено");
   panel.append(element("h3", "Как учтены пожелания"),
-    element("p", "Учтено " + checks.filter(check => check.met).length + " из " + checks.length + " пожеланий о месте и соседе."),
+    element("p", "Учтено " + checks.filter(check => outcome(check).startsWith("Учтено")).length + " из " + checks.length + " пожеланий о месте и соседе."),
     element("p", "Рядом с другим гостем, выбравшим крепкие напитки · " + adjacent + " из " + strong + "."));
   const list = element("ul", null, "seating-checks");
-  for (const { wish, type, met } of checks) {
+  for (const check of checks) {
+    const { wish, type } = check;
     const label = type === "seat" ? "место " + wish.seat
       : (type === "apart" ? "отдельно от гостя " : "рядом с гостем ") + nameOf(wish.neighbor);
-    list.append(element("li", nameOf(wish.guest_id) + " · " + label + " · " + (met ? "учтено" : "пока не учтено"),
-      met ? "" : "warn"));
+    list.append(element("li", nameOf(wish.guest_id) + " · " + label + " · " + outcome(check),
+      outcome(check).startsWith("Учтено") ? "" : "warn"));
   }
   panel.append(list);
-  const next = suggestSeats(order, tableCount, requests, snapshot.guests);
-  if (next.some((id, i) => id !== order[i])) {
-    panel.append(button("Примерить рассадку с учётом пожеланий", () => {
-      if (!planDraft) editPlan();
-      planDraft.seats = next;
-      renderLayoutSummary();
-      renderSeating();
-      get("seats").scrollIntoView({ block: "start" });
-    }));
-  }
 }
 
 function loadWish() {
@@ -912,15 +916,17 @@ function describeWish(wish) {
 
 function showView(scroll = true) {
   const fragment = location.hash.slice(1);
-  const raw = fragment === "history" ? "wishes" : fragment;
+  const legacy = /^(program|beverage-editor|serving-step-[0-4])$/.test(fragment);
+  const raw = legacy && !snapshot?.admin ? "menu" : ["history", "wishes"].includes(fragment) ? "menu" : fragment;
   const servingAnchor = /^serving-step-[0-4]$/.test(raw);
-  const known = ["overview", "menu", "program", "beverage-editor", "seating", "wishes", "organizer", "catalog", "extra-orders"].includes(raw)
+  const known = ["overview", "menu", "program", "beverage-editor", "seating", "organizer", "catalog", "extra-orders"].includes(raw)
     && (raw !== "organizer" || snapshot?.admin);
   const target = servingAnchor ? "program" : known ? raw : "overview";
   const panel = get(target);
   const view = target === "beverage-editor" ? "menu" : panel.dataset.view;
   const layoutStart = get("layout-start");
   layoutStart.hidden = !snapshot || view !== "overview";
+  get("program").hidden = !snapshot?.admin || !legacy;
   if (target === "beverage-editor") panel.open = true;
   document.querySelectorAll("[data-view]").forEach(section => {
     section.classList.toggle("view-off", section.dataset.view !== view);
@@ -930,6 +936,7 @@ function showView(scroll = true) {
     else link.removeAttribute("aria-current");
   });
   if (snapshot && view === "catalog") void setCatalogAccess(true);
+  if (snapshot && view === "extra-orders") void extraOrders.openCatalog();
   if (snapshot && scroll) {
     if (servingAnchor) (get(raw) || panel).scrollIntoView({ block: "start" });
     else if (raw && target !== "overview") panel.scrollIntoView({ block: "start" });
@@ -949,7 +956,8 @@ function renderOnline() {
   get("switch-account").hidden = !userId || member;
   get("logout").hidden = !userId;
   get("refresh").hidden = !userId;
-  get("wishes").hidden = !member;
+  get("wishes").hidden = true;
+  get("menu-archive").hidden = !snapshot?.admin;
   get("organizer").hidden = !snapshot?.admin;
   get("organizer-link").hidden = !snapshot?.admin;
   get("edit-plan").disabled = Boolean(planDraft);
@@ -959,6 +967,7 @@ function renderOnline() {
     void setCatalogAccess(false);
     extraOrders.reset();
     personalOrders.render(null);
+    tableMenu.render(null);
     get("layout-start").hidden = true;
     get("review").replaceChildren();
     get("votes").replaceChildren();
@@ -972,9 +981,9 @@ function renderOnline() {
     if (!location.hash) get("layout-start-title").focus({ preventScroll: true });
   }
 
-  if (!wishDirty) loadWish();
   extraOrders.render(snapshot, nameOf);
   personalOrders.render(snapshot);
+  tableMenu.render(snapshot);
   renderOverview();
   const wishes = snapshot.admin ? snapshot.wishes : [];
   get("votes").replaceChildren(...(snapshot.admin ? menuNames.map((name, i) =>
@@ -1257,6 +1266,34 @@ get("discard-plan").addEventListener("click", () => {
   renderSeating();
   setText("publish-status", "Редактирование завершено.");
 });
+get("discard-seats").addEventListener("click", () => {
+  planDraft = null;
+  renderOnline();
+  renderSeating();
+});
+get("publish-seats").addEventListener("click", async () => {
+  if (!snapshot?.admin || !planDraft || publishing) return;
+  const owner = userId;
+  publishing = true;
+  const control = get("publish-seats");
+  control.disabled = true;
+  try {
+    const { error } = await client.rpc("banquet_publish_seats", {
+      expected_revision: planDraft.revision, ordered_seats: planDraft.seats
+    });
+    if (owner !== userId) return;
+    if (!error) planDraft = null;
+    await sync();
+    renderOnline();
+    renderSeating();
+    setText("seating-save-status", error ? "Сохранение мест не выполнено. Обновите план и повторите." : "Места утверждены.");
+  } catch {
+    if (owner === userId) setText("seating-save-status", "Сохранение пока не подтверждено.");
+  } finally {
+    publishing = false;
+    control.disabled = false;
+  }
+});
 get("publish").addEventListener("click", async () => {
   if (!snapshot?.admin || !planDraft || publishing || selectedMenu == null) return;
   const owner = userId;
@@ -1368,6 +1405,16 @@ const personalOrders = installPersonalOrders({
     const { error } = await client.rpc("banquet_save_personal_order", {
       target_guest: guest, expected_revision: revision, order_items: items
     });
+    if (!error || error.code === "40001") await sync();
+    return error;
+  }
+});
+const tableMenu = installTableMenu({
+  get, element, loadCatalogGroups,
+  photoFor: name => photos[name] || servingPhotos[name] || catalogPhoto(name),
+  async persist(rows, revision) {
+    if (!snapshot?.admin || !client) return {code:"42501"};
+    const {error} = await client.rpc("banquet_save_table_menu", {expected_revision:revision, menu_rows:rows});
     if (!error || error.code === "40001") await sync();
     return error;
   }
