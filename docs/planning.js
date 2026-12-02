@@ -1,5 +1,5 @@
 export function seatingRows(count) {
-  return count === 1 ? [[0, 7, 13]] : [[0, 4, 7], [7, 10, 13]];
+  return count === 1 ? [[0, 7, 13]] : [[0, 5, 9], [9, 12, 15]];
 }
 
 export function seatingReview(order, count, wishes, guests) {

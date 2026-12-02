@@ -9,9 +9,9 @@
   <title>🎄 Новогодний корпоратив 2027 · Моя узбечка</title>
   <link rel="stylesheet" href="vendor/glisse-0.6.0.css">
   <link rel="stylesheet" href="styles.css?v=20261127-calendar">
-  <link rel="stylesheet" href="dashboard.css?v=10">
+  <link rel="stylesheet" href="dashboard.css?v=11">
   <link rel="stylesheet" href="grinch.css?v=2">
-  <script type="module" src="app.js?v=extra-orders-1"></script>
+  <script type="module" src="app.js?v=tables-9-6"></script>
 </head>
 <body>
   <main id="entrance" class="entrance">
@@ -57,14 +57,10 @@
       <a href="#extra-orders" data-nav="extra-orders" class="nav-extra-orders">Дозаказать</a>
     </nav>
     <section id="layout-start" class="panel layout-start" aria-labelledby="layout-start-title" hidden>
-      <h2 id="layout-start-title" tabindex="-1">Выберите формат рассадки</h2>
-      <div class="layout-picker" role="group" aria-label="Формат рассадки для просмотра">
-        <button id="start-layout-one" type="button" aria-pressed="false">Один стол <small>13 гостей</small></button>
-        <button id="start-layout-two" type="button" aria-pressed="false">Два стола <small>7 и 6 гостей</small></button>
-      </div>
-      <p id="layout-start-hint" class="muted">После выбора откроются меню, программа подачи и схема столов.</p>
+      <h2 id="layout-start-title" tabindex="-1">Два стола рядом</h2>
+      <p class="muted">Стол 1 на 9 гостей, стол 2 на 6 гостей. Ниже — предпочтения по напиткам за каждым столом.</p>
       <div id="layout-start-summary" class="table-preferences" aria-label="Предпочтения по напиткам"></div>
-      <div id="layout-start-actions" class="actions" hidden>
+      <div class="actions">
         <a class="compare-shortcut" href="#menu">Перейти к сравнению меню</a>
         <a class="compare-shortcut" href="#seating">Посмотреть места</a>
       </div>
@@ -113,6 +109,29 @@
           </div>
         </section>
       </div>
+      <section class="panel" aria-labelledby="personal-order-title">
+        <h2 id="personal-order-title">Персональные заказы</h2>
+        <p id="personal-order-summary"></p>
+        <div id="personal-order-editor" hidden>
+          <label>Гость<select id="personal-order-guest"></select></label>
+          <p id="personal-order-wish" class="muted"></p>
+          <button id="personal-order-copy" type="button">Взять позиции из пожеланий</button>
+          <form id="personal-order-add">
+            <div class="personal-order-fields">
+              <label>Раздел каталога<select id="personal-order-category"></select></label>
+              <label>Позиция<select id="personal-order-item"></select></label>
+              <label>Или своя позиция<input id="personal-order-name" type="text" maxlength="180"></label>
+            </div>
+            <button type="submit">Добавить позицию</button>
+          </form>
+        </div>
+        <ul id="personal-order-items"></ul>
+        <div id="personal-order-actions" class="actions" hidden>
+          <button id="personal-order-save" class="primary" type="button">Подтвердить заказ гостя</button>
+          <button id="personal-order-reset" type="button">Сбросить черновик</button>
+        </div>
+        <p id="personal-order-status" role="status"></p>
+      </section>
     </section>
     <section id="menu" data-view="menu" class="panel" aria-labelledby="menu-title">
       <h2 id="menu-title" tabindex="-1">Четыре варианта меню</h2>
@@ -135,12 +154,12 @@
       <p class="muted">Цены сверены 27 ноября по каталогу на Соколовой. У непроверенных позиций указана рабочая цена.</p>
       <p><a href="#catalog">Посмотреть полный каталог ресторана</a></p>
       <div class="budget">
-        <div><span>Бюджет</span><strong>39 000 ₽</strong></div>
+        <div><span>Бюджет</span><strong>45 000 ₽</strong></div>
         <div><span>Общий заказ</span><strong id="total"></strong></div>
         <div><span>На гостя</span><strong id="per-guest"></strong></div>
         <div><span id="balance-label">Резерв</span><strong id="balance"></strong></div>
       </div>
-      <p class="muted" id="menu-weight-note">Вес считается по указанным граммовкам на 13 гостей.</p>
+      <p class="muted" id="menu-weight-note">Вес на гостя рассчитан для 15 участников.</p>
       <div class="actions">
         <button id="suggested-bar" type="button">Добавить напитки варианта 4</button>
         <button id="reset-menu" type="button">Сбросить черновик меню</button>
@@ -167,7 +186,7 @@
       <details>
         <summary>Смета и личные дозаказы</summary>
         <p>Личные дозаказы участник оплачивает отдельно.</p>
-        <label class="fee">Сервисный сбор, ₽ <input id="fee" type="number" step="1" min="0" max="39000"></label>
+        <label class="fee">Сервисный сбор, ₽ <input id="fee" type="number" step="1" min="0" max="45000"></label>
         <div id="extras"></div>
         <p>Личные дозаказы <strong id="extras-total"></strong></p>
         <div class="actions">
@@ -179,11 +198,7 @@
       </details>
     </section>
     <section id="seating" data-view="seating" class="panel" aria-labelledby="seats-title">
-      <h2 id="seats-title" tabindex="-1">Рассадка на 13 гостей</h2>
-      <div class="layout-picker" role="group" aria-label="Количество столов">
-        <button id="layout-one" type="button" aria-pressed="false" aria-controls="seats">Один стол <small>13 мест</small></button>
-        <button id="layout-two" type="button" aria-pressed="false" aria-controls="seats">Два стола <small>7 и 6 мест</small></button>
-      </div>
+      <h2 id="seats-title" tabindex="-1">Рассадка на 15 гостей</h2>
       <p id="seats-status">Выберите место, чтобы открыть карточку. Имена участников доступны после входа.</p>
       <p id="seating-edit" hidden><button id="edit-seating" type="button">Изменить план</button></p>
       <p id="seating-approve" hidden><a href="#organizer">К утверждению плана</a></p>

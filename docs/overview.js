@@ -1,3 +1,5 @@
+import { seatingRows } from "./planning.js?v=tables-9-6";
+
 const nonAlcohol = /вода|сок|лимонад|чай|кофе|морс|б\/а|безалкоголь/i;
 
 export const drinkPreferences = {
@@ -21,8 +23,9 @@ export function orderMetrics(stages, drinks, fee) {
 
 export function tablePortions(rows, table, tableCount = 2) {
   if (tableCount === 1) return rows;
+  const [[start, , end], [, , totalSeats]] = seatingRows(tableCount);
   return rows.map(([name, count, ...rest]) => {
-    const first = Math.round(count * 7 / 13);
+    const first = Math.round(count * (end - start) / totalSeats);
     return [name, table === 0 ? first : count - first, ...rest];
   });
 }
