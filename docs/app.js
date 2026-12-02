@@ -1,11 +1,11 @@
 import { accountEmail, loginPassword } from "./login.js";
 import { catalogPhoto, loadCatalogGroups, setCatalogAccess, wishCatalog } from "./catalog.js?v=portions";
-import { installExtraOrders } from "./extra-orders.js?v=categories";
+import { installExtraOrders } from "./extra-orders.js?v=snacks-and-budget";
 import { installPersonalOrders } from "./personal-orders.js?v=confirm-guest-order";
-import { installTableMenu, tableMenuStages } from "./table-menu.js?v=ceramic";
-import { servingPhase, servingZone } from "./serving-plan.js";
+import { installTableMenu, tableMenuStages } from "./table-menu.js?v=snacks-and-budget";
+import { servingPhase, servingZone } from "./serving-plan.js?v=snacks-and-budget";
 import { menus, photos } from "./menu-data.js";
-import { googleCalendarUrl, calendarHref, animateChange, drinkGroups, tableZones } from "./event.js?v=analytics";
+import { googleCalendarUrl, calendarHref, animateChange, drinkGroups, tableZones } from "./event.js?v=snacks-and-budget";
 import { supabaseUrl, supabasePublishableKey } from "./config.js?v=20261127-catalog";
 import { drinkPreferences, orderMetrics, tablePortions } from "./overview.js?v=tables-9-6";
 import { seatingRows, seatingReview } from "./planning.js?v=final-menu";

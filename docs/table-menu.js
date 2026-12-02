@@ -1,5 +1,5 @@
-import { installServiceBoard } from "./service-board.js?v=ceramic";
-import { servingPhase, tableMenuStages } from "./serving-plan.js";
+import { installServiceBoard } from "./service-board.js?v=snacks-and-budget";
+import { servingPhase, tableMenuStages } from "./serving-plan.js?v=snacks-and-budget";
 import { installGuestAnalytics } from "./guest-analytics.js";
 export { tableMenuStages };
 
@@ -64,9 +64,11 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
     const personal = (snapshot.admin ? snapshot.plan.seats : [snapshot.member]).flatMap(personalEntries);
     const shared = snapshot.table_menu.rows.filter(row => row.kind === "food" || (row.guest_ids ?? []).some(id => tableIds(snapshot,row.table).includes(id)));
     const estimate = [...personal,...shared].reduce((sum,row) => sum + (cost(row) ?? 0),0);
+    const unpriced = [...personal,...shared].filter(row => cost(row) == null).length;
     get("table-menu-budget").textContent = snapshot.admin
       ? money(estimate) + " учтено из 45 000 ₽ · " +
-        (estimate <= 4500000 ? money(4500000-estimate) + " осталось распределить" : "превышение " + money(estimate-4500000))
+        (estimate <= 4500000 ? money(4500000-estimate) + " осталось распределить" : "превышение " + money(estimate-4500000)) +
+        (unpriced ? " · позиций без расчёта: " + unpriced : "")
       : "Посмотрите, что подадут на ваш стол, или выберите своё место.";
   }
 
@@ -77,12 +79,14 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
     get("shared-menu-food-hint").hidden = type === "alcohol";
     guests.replaceChildren();
     for (const id of tableIds(snapshot, table)) {
+      const guest = snapshot.guests.find(person => person.id === id);
+      if (type === "alcohol" && guest?.drink_group === "none") continue;
       const label = element("label");
       const input = element("input");
       input.type = "checkbox";
       input.value = id;
       input.checked = ids.includes(id);
-      label.append(input, element("span", snapshot.guests.find(guest => guest.id === id).name));
+      label.append(input, element("span", guest.name));
       guests.append(label);
     }
   }
@@ -92,7 +96,8 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
     editIndex = index;
     editRevision = snapshot.table_menu.revision;
     fields.table.value = row.table;
-    fields.kind.value = row.category === "drink" ? "drink" : row.kind;
+    fields.kind.value = row.category === "drink" || row.category === "dessert" ? row.category : row.kind;
+    fields.stage.value = servingPhase(row);
     fields.name.value = row.name;
     fields.quantity.value = row.quantity ?? "";
     fields.price.value = row.price_cents == null ? "" : row.price_cents / 100;
@@ -146,14 +151,18 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
   }
 
   fields.table.addEventListener("change", () => showGuests());
-  fields.kind.addEventListener("change", () => showGuests());
+  fields.kind.addEventListener("change", () => {
+    if (fields.kind.value === "dessert") fields.stage.value = "tea";
+    showGuests();
+  });
   get("shared-menu-reset").addEventListener("click", resetForm);
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (!snapshot?.admin || !snapshot.table_menu || !fields.name.value.trim() || !fields.unit.value.trim()) return;
     const kind = fields.kind.value;
     const row = {
-      table: Number(fields.table.value), kind: kind === "drink" ? "food" : kind, ...(kind === "drink" ? {category:"drink"} : {}), name: fields.name.value.trim(),
+      table: Number(fields.table.value), kind: kind === "alcohol" ? "alcohol" : "food", stage: fields.stage.value,
+      ...(kind === "drink" || kind === "dessert" ? {category:kind} : {}), name: fields.name.value.trim(),
       unit: fields.unit.value.trim(), quantity: fields.quantity.value ? Number(fields.quantity.value) : null,
       price_cents: fields.price.value ? Math.round(Number(fields.price.value)*100) : null,
       guest_ids: kind !== "alcohol" ? [] : [...guests.querySelectorAll("input:checked")].map(input => Number(input.value))

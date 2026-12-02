@@ -1,4 +1,4 @@
-import { tableMenuStages } from "./serving-plan.js";
+import { tableMenuStages } from "./serving-plan.js?v=snacks-and-budget";
 
 export const eventTitle = "🎄 Новогодний корпоратив";
 export const eventLocation = "Ресторан «Моя узбечка», Саратов, Соколовая улица, 10/16";

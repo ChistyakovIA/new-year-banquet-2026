@@ -1,4 +1,4 @@
-import { servingPhase, tableMenuStages } from "./serving-plan.js";
+import { servingPhase, tableMenuStages } from "./serving-plan.js?v=snacks-and-budget";
 
 const currency = new Intl.NumberFormat("ru-RU",{style:"currency",currency:"RUB",maximumFractionDigits:2});
 const money = cents => currency.format(cents/100);

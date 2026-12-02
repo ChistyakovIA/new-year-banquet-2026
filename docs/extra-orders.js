@@ -3,6 +3,14 @@ const format = new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RU
 const money = cents => format.format(cents / 100);
 const normalized = value => value.trim().toLocaleLowerCase("ru-RU").replaceAll("ё", "е");
 const byId = id => document.getElementById(id);
+const snackCategory = "Закуски";
+
+export function canShowSnackShortcut(snapshot) {
+  const person = snapshot.guests?.find(guest => guest.id === snapshot.member);
+  return ["strong","other"].includes(person?.drink_group)
+    || Boolean(snapshot.table_menu?.rows?.some(row => row.kind === "alcohol" &&
+      (row.guest_ids?.includes(snapshot.member) || row.my_share_cents != null)));
+}
 
 function element(tag, text) {
   const el = document.createElement(tag);
@@ -30,11 +38,12 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
   const volume = byId("extra-order-volume");
   const status = byId("extra-order-status");
   const add = byId("extra-order-add");
+  const snackShortcut = byId("extra-order-snack-shortcut");
   let groups;
   let selected;
   let pending;
   let busy = false;
-  let loading = false;
+  let loading;
 
   function setBusy(value) {
     busy = value;
@@ -77,25 +86,39 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
   }
 
   async function openCatalog() {
-    if (!session() || loading) return;
+    if (!session()) return;
     if (groups) { renderChoices(); return; }
-    loading = true;
+    if (loading) return loading;
     catalogStatus.textContent = "Загружаем каталог…";
-    try {
-      groups = await loadCatalog();
-      categories.replaceChildren(new Option("Все разделы", ""),
-        ...groups.map(group => new Option(group.category, group.category)));
-      renderChoices();
-    } catch {
-      if (!session()) return;
-      catalogStatus.textContent = "Каталог не загрузился. Название можно ввести вручную.";
-      choices.replaceChildren(button("Повторить загрузку", openCatalog));
-    } finally {
-      loading = false;
-    }
+    loading = (async () => {
+      try {
+        groups = await loadCatalog();
+        categories.replaceChildren(new Option("Все разделы", ""),
+          ...groups.map(group => new Option(group.category, group.category)));
+        renderChoices();
+      } catch {
+        if (!session()) return;
+        catalogStatus.textContent = "Каталог не загрузился. Название можно ввести вручную.";
+        choices.replaceChildren(button("Повторить загрузку", openCatalog));
+      } finally {
+        loading = null;
+      }
+    })();
+    return loading;
   }
 
   catalog.addEventListener("toggle", () => { if (catalog.open && session()) void openCatalog(); });
+  snackShortcut.addEventListener("click", async () => {
+    const current = session();
+    if (!current || busy || snackShortcut.hidden) return;
+    await openCatalog();
+    if (session()?.user !== current.user || !groups?.some(group => group.category === snackCategory)) return;
+    categories.value = snackCategory;
+    search.value = "";
+    catalog.open = true;
+    renderChoices();
+    categories.focus();
+  });
   search.addEventListener("input", renderChoices);
   categories.addEventListener("change", renderChoices);
   name.addEventListener("input", () => {
@@ -194,7 +217,10 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
       (rows.some(row => row.price_cents == null) ? "Сумма по известным ценам · " : "Итого · ") + money(subtotal)));
   }
 
-  function render({ member, admin, extra_orders: rows = [] }, nameOf) {
+  function render(snapshot, nameOf) {
+    const {member, admin, extra_orders: rows = []} = snapshot;
+    snackShortcut.hidden = !canShowSnackShortcut(snapshot);
+    byId("extra-order-snack-hint").hidden = snackShortcut.hidden;
     list(byId("my-extra-orders"), rows.filter(row => row.guest_id === member), true);
     const all = byId("all-extra-orders");
     all.hidden = !admin;
@@ -223,6 +249,8 @@ export function installExtraOrders({ session, refresh, loadCatalog }) {
     byId("my-extra-orders").replaceChildren();
     byId("extra-order-participants").replaceChildren();
     byId("all-extra-orders").hidden = true;
+    snackShortcut.hidden = true;
+    byId("extra-order-snack-hint").hidden = true;
   }
 
   return { render, reset, openCatalog };

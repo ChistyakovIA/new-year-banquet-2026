@@ -207,7 +207,7 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
           for (const row of allShared(number).filter(item => stageOf(item) === key)) {
             const pending = row.quantity == null;
             rows.push([pending ? "Бар · согласовать" : row.kind === "alcohol" ? "На стол · бар" :
-              key === "tea" ? "На стол · подать тёплым" : row.category === "drink" ? "На стол · вода и напитки" : "В центр стола",
+              row.category === "drink" ? (key === "tea" ? "На стол · подать тёплым" : "На стол · вода и напитки") : "В центр стола",
               row.name,qty(row)]);
           }
         for (const id of seated) {

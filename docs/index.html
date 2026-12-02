@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="dashboard.css?v=analytics">
   <link rel="stylesheet" href="banquet-ui.css?v=ceramic">
   <link rel="stylesheet" href="grinch.css?v=2">
-  <script type="module" src="app.js?v=ceramic"></script>
+  <script type="module" src="app.js?v=snacks-and-budget"></script>
 </head>
 <body>
   <a class="skip-link" href="#account" id="skip-content">К содержанию</a>
@@ -164,7 +164,8 @@
           <form id="shared-menu-form">
             <div class="personal-order-fields">
               <label>Стол<select name="table"><option value="1">Стол 1</option><option value="2">Стол 2</option></select></label>
-              <label>Что делим<select name="kind"><option value="food">Общая закуска</option><option value="drink">Общий безалкогольный напиток</option><option value="alcohol">Алкоголь</option></select></label>
+              <label>Что делим<select name="kind"><option value="food">Общее блюдо</option><option value="dessert">Общий десерт</option><option value="drink">Общий безалкогольный напиток</option><option value="alcohol">Алкоголь</option></select></label>
+              <label>Когда подать<select name="stage"><option value="welcome">К 18:00</option><option value="salad">С салатами · 19:00</option><option value="hot">С горячим · 20:00</option><option value="tea">К чаю · 22:30</option></select></label>
               <label>Позиция<input name="name" maxlength="150" required></label>
               <label>Количество<input name="quantity" type="number" min="1" max="999" step="1" placeholder="Если известно"></label>
               <label>Единица<input name="unit" value="порция" maxlength="30" required></label>
@@ -336,6 +337,10 @@
         <strong>Заполняйте только в «Моей узбечке» во время банкета.</strong>
         <p>25 декабря, Саратов, ул. Соколовая, 10/16. Сначала закажите у официанта, затем запишите здесь то, что взяли сверх утверждённого меню. Личный дозаказ оплачивается отдельно.</p>
       </div>
+      <div class="actions">
+        <button id="extra-order-snack-shortcut" type="button" aria-controls="extra-order-catalog" hidden>Закуски к напиткам</button>
+      </div>
+      <p id="extra-order-snack-hint" class="muted" hidden>Выберите закуску и запишите её на себя. Стоимость попадёт только в ваш личный дозаказ.</p>
       <form id="extra-order-form">
         <details id="extra-order-catalog" open>
           <summary>Выбрать из каталога</summary>
