@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="styles.css?v=20261127-calendar">
   <link rel="stylesheet" href="dashboard.css?v=service-board">
   <link rel="stylesheet" href="grinch.css?v=2">
-  <script type="module" src="app.js?v=order-origin"></script>
+  <script type="module" src="app.js?v=confirm-guest-order"></script>
 </head>
 <body>
   <main id="entrance" class="entrance">
@@ -109,9 +109,10 @@
           </div>
         </section>
       </div>
-      <section class="panel" aria-labelledby="personal-order-title">
+      <section id="personal-orders" class="panel" aria-labelledby="personal-order-title">
         <h2 id="personal-order-title">Персональные заказы</h2>
         <p id="personal-order-summary"></p>
+        <p id="personal-order-state" class="muted"></p>
         <div id="personal-order-editor" hidden>
           <label>Гость<select id="personal-order-guest"></select></label>
           <p id="personal-order-wish" class="muted"></p>
@@ -142,6 +143,7 @@
         <div class="service-summary">
           <p id="table-menu-budget"></p>
           <a href="#extra-orders" id="table-menu-extra-link">Дозаказать</a>
+          <a href="#personal-orders" id="confirm-guest-link" hidden>Подтвердить заказы гостей</a>
         </div>
         <div class="service-controls">
           <div id="service-tables" class="service-tables" role="group" aria-label="Выбор стола"></div>
@@ -356,6 +358,7 @@
           <h2 id="restaurant-title" tabindex="-1">Ведомость подачи для ресторана</h2>
           <p>25 декабря 2026 · «Моя узбечка», Саратов, Соколовая, 10/16</p>
           <p>Два соседних стола · 9 и 6 гостей. Личные порции подаются по номерам мест.</p>
+          <p>В ведомости видны предварительные позиции. Их статус указан в списке по гостям.</p>
         </div>
         <button id="restaurant-print" class="primary" type="button">Печать / PDF</button>
       </header>

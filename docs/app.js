@@ -1,8 +1,8 @@
 import { accountEmail, loginPassword } from "./login.js";
 import { catalogPhoto, loadCatalogGroups, setCatalogAccess, wishCatalog } from "./catalog.js?v=portions";
 import { installExtraOrders } from "./extra-orders.js?v=categories";
-import { installPersonalOrders } from "./personal-orders.js";
-import { installTableMenu, tableMenuStages } from "./table-menu.js?v=order-origin";
+import { installPersonalOrders } from "./personal-orders.js?v=confirm-guest-order";
+import { installTableMenu, tableMenuStages } from "./table-menu.js?v=confirm-guest-order";
 import { menus, photos } from "./menu-data.js";
 import { googleCalendarUrl, calendarHref, animateChange, drinkGroups, tableZones } from "./event.js?v=dashboard-1";
 import { supabaseUrl, supabasePublishableKey } from "./config.js?v=20261127-catalog";
@@ -932,12 +932,13 @@ function showView(scroll = true) {
   const fragment = location.hash.slice(1);
   const legacy = /^(program|beverage-editor|serving-step-[0-4])$/.test(fragment);
   const raw = legacy && !snapshot?.admin ? "menu" : ["history", "wishes"].includes(fragment) ? "menu" : fragment;
+  const personalAnchor = raw === "personal-orders" && snapshot?.admin;
   const servingAnchor = /^serving-step-[0-4]$/.test(raw);
   const known = ["overview", "menu", "program", "beverage-editor", "seating", "organizer", "catalog", "extra-orders", "restaurant"].includes(raw)
     && (!["organizer","restaurant"].includes(raw) || snapshot?.admin);
-  const target = servingAnchor ? "program" : known ? raw : "overview";
+  const target = personalAnchor ? "personal-orders" : servingAnchor ? "program" : known ? raw : "overview";
   const panel = get(target);
-  const view = target === "beverage-editor" ? "menu" : panel.dataset.view;
+  const view = personalAnchor ? "overview" : target === "beverage-editor" ? "menu" : panel.dataset.view;
   const layoutStart = get("layout-start");
   layoutStart.hidden = !snapshot || view !== "overview";
   get("program").hidden = !snapshot?.admin || !legacy;
@@ -973,6 +974,7 @@ function renderOnline() {
   get("wishes").hidden = true;
   get("restaurant").hidden = !snapshot?.admin || !snapshot.table_menu;
   get("restaurant-link").hidden = get("restaurant").hidden;
+  get("confirm-guest-link").hidden = !snapshot?.admin;
   get("menu-archive").hidden = !snapshot?.admin;
   get("organizer").hidden = !snapshot?.admin;
   get("organizer-link").hidden = !snapshot?.admin;

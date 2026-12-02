@@ -229,7 +229,9 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
         const limits = person?.profile?.[6] ?? "";
         const kitchenNote = /^нет заявленных|^ест всё|^не получено|^индивидуальный выбор не уточнён|^по анкете ограничений нет/i.test(limits) ? "" : limits;
         const servingNote = data.table_menu.notes?.guests?.[id]?.match(/^«Бахча»[^.]*\./i)?.[0] ?? "";
-        return ["Место " + place(id) + " · " + guestName(id),
+        const orderStatus = orders.length && orders.every(row => row.confirmed === true) ? "Подтверждено" :
+          orders.length ? "Ждёт подтверждения" : "Нет заказа";
+        return ["Место " + place(id) + " · " + guestName(id) + " · " + orderStatus,
           orders.length ? orders.map(row => row.name + " × " + row.quantity + (sourceLabel(row) ? " (" + sourceLabel(row).toLowerCase() + ")" : "")).join(", ") : "Личные блюда уточнить",
           [kitchenNote,servingNote].filter(Boolean).join(" ") || "—"];
       });

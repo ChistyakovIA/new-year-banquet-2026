@@ -17,6 +17,7 @@ export function installPersonalOrders({ get, element, loadCatalogGroups, saveOrd
 
   const currentGuest = () => Number(guest.value);
   const savedFor = id => snapshot?.personal_orders?.find(order => order.guest_id === id);
+  const isConfirmed = items => Boolean(items?.length && items.every(row => row.confirmed === true));
   const wishFor = () => snapshot?.wishes.find(wish => wish.guest_id === currentGuest());
 
   function wishlist() {
@@ -38,7 +39,8 @@ export function installPersonalOrders({ get, element, loadCatalogGroups, saveOrd
   function renderItems() {
     const admin = snapshot?.admin;
     const draft = drafts.get(currentGuest());
-    const rows = admin ? draft?.items ?? savedFor(currentGuest())?.items : savedFor(snapshot?.member)?.items;
+    const saved = savedFor(admin ? currentGuest() : snapshot?.member);
+    const rows = admin ? draft?.items ?? saved?.items : saved?.items;
     list.replaceChildren(...(rows ?? []).map((entry, index) => {
       const row = element("li");
       row.append(element("span", admin ? entry.name : entry.name + " × " + entry.quantity));
@@ -56,6 +58,7 @@ export function installPersonalOrders({ get, element, loadCatalogGroups, saveOrd
         draftFor(currentGuest()).items[index].quantity = next;
         quantity.value = next;
         save.disabled = saving;
+        save.textContent = "Подтвердить изменения";
         reset.disabled = saving;
       });
       const label = element("label", "Порции", "personal-order-quantity");
@@ -71,7 +74,14 @@ export function installPersonalOrders({ get, element, loadCatalogGroups, saveOrd
       row.append(label, remove);
       return row;
     }));
-    save.disabled = !draft || saving;
+    const confirmed = !draft && isConfirmed(saved?.items);
+    save.disabled = !admin || saving || (!draft && (!rows?.length || confirmed));
+    save.textContent = confirmed ? "Заказ подтверждён" : draft
+      ? (rows.length ? "Подтвердить изменения" : "Сохранить пустой заказ") : "Подтвердить заказ гостя";
+    get("personal-order-state").textContent = draft ? "Изменения ждут подтверждения." : confirmed
+      ? "Организатор подтвердил заказ." : rows?.length
+        ? "Позиции заполнены. Заказ ждёт подтверждения."
+        : admin ? "Добавьте хотя бы одну позицию, чтобы подтвердить заказ." : "Личные позиции пока не внесены.";
     reset.disabled = !draft || saving;
     copy.disabled = saving || !wishlist().length;
     const wish = wishFor();
@@ -144,12 +154,13 @@ export function installPersonalOrders({ get, element, loadCatalogGroups, saveOrd
   save.addEventListener("click", async () => {
     if (!snapshot?.admin || saving) return;
     const id = currentGuest();
-    const draft = drafts.get(id);
-    if (!draft) return;
+    const pending = drafts.get(id);
+    const draft = pending ?? savedFor(id);
+    if (!draft || (!pending && (!draft.items.length || isConfirmed(draft.items)))) return;
     saving = true;
     renderItems();
     try {
-      const error = await saveOrder(id, draft.revision, structuredClone(draft.items));
+      const error = await saveOrder(id, draft.revision, draft.items.map(row => ({...row, confirmed:true})));
       if (!snapshot?.admin) return;
       if (error) {
         status.textContent = error.code === "40001"
@@ -179,6 +190,7 @@ export function installPersonalOrders({ get, element, loadCatalogGroups, saveOrd
         guest.replaceChildren();
         list.replaceChildren();
         summary.textContent = status.textContent = name.value = "";
+        get("personal-order-state").textContent = "";
         return;
       }
       if (next.admin) {
@@ -190,12 +202,11 @@ export function installPersonalOrders({ get, element, loadCatalogGroups, saveOrd
           guest.replaceChildren(...next.guests.map(person => new Option(person.name, person.id)));
           guest.value = String(id);
         }
-        const confirmed = next.personal_orders?.filter(order => order.items.length).length ?? 0;
-        summary.textContent = "Подтверждённые заказы · " + confirmed + " из " + next.guests.length +
-          ". Порции для гостей ведутся отдельно от общей сметы меню.";
+        const filled = next.personal_orders?.filter(order => order.items.length).length ?? 0;
+        const confirmed = next.personal_orders?.filter(order => isConfirmed(order.items)).length ?? 0;
+        summary.textContent = "С меню: " + filled + " из " + next.guests.length + " · подтверждено: " + confirmed;
       } else {
-        summary.textContent = savedFor(next.member)?.items.length
-          ? "Ваш подтверждённый заказ" : "Ваш персональный заказ пока не подтверждён.";
+        summary.textContent = "Ваш персональный заказ";
       }
       renderItems();
     }
