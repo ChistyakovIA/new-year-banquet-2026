@@ -9,9 +9,9 @@
   <title>🎄 Новогодний корпоратив 2027 · Моя узбечка</title>
   <link rel="stylesheet" href="vendor/glisse-0.6.0.css">
   <link rel="stylesheet" href="styles.css?v=20261127-calendar">
-  <link rel="stylesheet" href="dashboard.css?v=12">
+  <link rel="stylesheet" href="dashboard.css?v=service-board">
   <link rel="stylesheet" href="grinch.css?v=2">
-  <script type="module" src="app.js?v=first-serving"></script>
+  <script type="module" src="app.js?v=service-board"></script>
 </head>
 <body>
   <main id="entrance" class="entrance">
@@ -54,6 +54,7 @@
       <a href="#seating" data-nav="seating">Рассадка</a>
       <a href="#catalog" data-nav="catalog">Каталог</a>
       <a href="#extra-orders" data-nav="extra-orders" class="nav-extra-orders">Дозаказать</a>
+      <a href="#restaurant" data-nav="restaurant" id="restaurant-link" hidden>Для ресторана</a>
     </nav>
     <section id="layout-start" class="panel layout-start" aria-labelledby="layout-start-title" hidden>
       <h2 id="layout-start-title" tabindex="-1">Два стола рядом</h2>
@@ -133,25 +134,35 @@
       </section>
     </section>
     <section id="menu" data-view="menu" class="panel" aria-labelledby="menu-title">
-      <h2 id="menu-title" tabindex="-1">Меню и подача</h2>
+      <header class="service-hero">
+        <h2 id="menu-title" tabindex="-1">Меню и подача</h2>
+        <p>25 декабря · два стола в «Моей узбечке»</p>
+      </header>
       <div id="current-table-menu" hidden>
-        <p id="table-menu-budget"></p>
-        <p><a href="#extra-orders" id="table-menu-extra-link">Записать личный дозаказ</a></p>
+        <div class="service-summary">
+          <p id="table-menu-budget"></p>
+          <a href="#extra-orders" id="table-menu-extra-link">Дозаказать</a>
+        </div>
+        <div class="service-controls">
+          <div id="service-tables" class="service-tables" role="group" aria-label="Выбор стола"></div>
+          <label id="service-guest-filter">Гость<select id="service-guest"></select></label>
+        </div>
+        <div id="service-stages" class="service-stages" role="group" aria-label="Этапы подачи"></div>
         <div id="table-menu-content"></div>
-        <section id="shared-menu-editor" hidden aria-labelledby="shared-title">
-          <h3 id="shared-title">Общие закуски и алкоголь</h3>
+        <details id="shared-menu-editor" hidden>
+          <summary id="shared-title">Управление общими закусками и алкоголем</summary>
           <p>Закуски делятся на весь стол. Алкоголь — на отмеченных гостей. Итог считается по количеству и цене за единицу.</p>
           <ul id="shared-menu-actions"></ul>
           <form id="shared-menu-form">
             <div class="personal-order-fields">
               <label>Стол<select name="table"><option value="1">Стол 1</option><option value="2">Стол 2</option></select></label>
-              <label>Что делим<select name="kind"><option value="food">Общая закуска</option><option value="alcohol">Алкоголь</option></select></label>
+              <label>Что делим<select name="kind"><option value="food">Общая закуска</option><option value="drink">Общий безалкогольный напиток</option><option value="alcohol">Алкоголь</option></select></label>
               <label>Позиция<input name="name" maxlength="150" required></label>
               <label>Количество<input name="quantity" type="number" min="1" max="999" step="1" placeholder="Если известно"></label>
               <label>Единица<input name="unit" value="порция" maxlength="30" required></label>
               <label>Цена за единицу, ₽<input name="price" type="number" min="0" max="99999.99" step="0.01" placeholder="Если известна"></label>
             </div>
-            <p id="shared-menu-food-hint" class="muted">Стоимость закуски распределится поровну между всеми за столом.</p>
+            <p id="shared-menu-food-hint" class="muted">Стоимость распределится поровну между всеми за столом.</p>
             <fieldset id="shared-menu-guest-list" aria-label="Участники расчёта по алкоголю" hidden></fieldset>
             <div class="actions">
               <button id="shared-menu-submit" class="primary" type="submit">Добавить общую позицию</button>
@@ -159,7 +170,11 @@
             </div>
           </form>
           <p id="shared-menu-status" role="status"></p>
-        </section>
+        </details>
+        <dialog id="service-dialog" aria-labelledby="service-dialog-title">
+          <div id="service-dialog-content"></div>
+          <button id="service-dialog-close" class="primary" type="button">Закрыть</button>
+        </dialog>
       </div>
       <details id="menu-archive" hidden>
       <summary>Архив четырёх исходных вариантов</summary>
@@ -241,7 +256,7 @@
         <div id="seat-filter" class="seat-filters" role="group" aria-label="Предпочтения по напиткам"></div>
         <button id="my-seat" type="button" hidden>Моё место</button>
       </div>
-      <p class="muted">Цвет показывает пожелание по напиткам. Нажмите на место или на зону стола.</p>
+      <p class="muted">Выберите время подачи и нажмите на одну из зон стола. Нажмите на место, чтобы посмотреть гостя.</p>
       <div id="seats" class="seats" aria-label="Места и зоны за столом"></div>
       <div class="seating-details">
         <div id="table-detail" class="table-detail"></div>
@@ -334,6 +349,17 @@
         <summary>Дозаказы всех участников</summary>
         <div id="extra-order-participants"></div>
       </details>
+    </section>
+    <section id="restaurant" data-view="restaurant" class="panel" aria-labelledby="restaurant-title" hidden>
+      <header class="restaurant-header">
+        <div>
+          <h2 id="restaurant-title" tabindex="-1">Ведомость подачи для ресторана</h2>
+          <p>25 декабря 2026 · «Моя узбечка», Саратов, Соколовая, 10/16</p>
+          <p>Два соседних стола · 9 и 6 гостей. Личные порции подаются по номерам мест.</p>
+        </div>
+        <button id="restaurant-print" class="primary" type="button">Печать / PDF</button>
+      </header>
+      <div id="restaurant-content"></div>
     </section>
   </main>
   <dialog id="catalog-photo" aria-labelledby="photo-title">

@@ -1,3 +1,5 @@
+import { installServiceBoard } from "./service-board.js?v=service-board";
+
 const rubles = new Intl.NumberFormat("ru-RU", {
   style: "currency", currency: "RUB", maximumFractionDigits: 2
 });
@@ -11,7 +13,6 @@ export const tableMenuStages = [
 ];
 const normalized = value => value.toLowerCase().replaceAll("ё", "е").trim();
 const cost = row => row.price_cents == null || row.quantity == null ? null : row.price_cents * row.quantity;
-const guestTable = (snapshot, id) => snapshot.plan.seats.indexOf(id) < 9 ? 1 : 2;
 const tableIds = (snapshot, table) => table === 1 ? snapshot.plan.seats.slice(0, 9) : snapshot.plan.seats.slice(9);
 
 export function sharedSplit(row, seated) {
@@ -23,7 +24,6 @@ export function sharedSplit(row, seated) {
 
 export function installTableMenu({ get, element, loadCatalogGroups, persist, photoFor }) {
   const panel = get("current-table-menu");
-  const list = get("table-menu-content");
   const form = get("shared-menu-form");
   const guests = get("shared-menu-guest-list");
   const status = get("shared-menu-status");
@@ -45,18 +45,6 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
     });
   }
 
-  function sharedRows(table) {
-    return (snapshot.table_menu?.rows ?? []).filter(row => row.table === table);
-  }
-
-  function participants(row, seated) {
-    return row.participants ?? (row.kind === "food" ? seated.length : seated.filter(id => row.guest_ids?.includes(id)).length);
-  }
-
-  function share(row, guestId, seated) {
-    return snapshot.admin ? sharedSplit(row, seated).get(guestId) : row.my_share_cents;
-  }
-
   function title(row) {
     return row.name + (row.quantity == null ? "" : " × " + row.quantity + (row.unit ? " (" + row.unit + ")" : "")) +
       " · " + (cost(row) == null ? "сумма уточняется" : money(cost(row)));
@@ -69,104 +57,25 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
     return control;
   }
 
-  function renderTimeline(article, personal, shared, seated) {
-    const timeline = element("ol", null, "table-menu-stages");
-    for (const [key,time,label] of tableMenuStages) {
-      const phase = element("li");
-      phase.append(element("h4", time + " · " + label));
-      const items = element("ul");
-      const grouped = new Map();
-      for (const row of personal.filter(row => row.stage === key || key === "welcome" && row.stage === "drink")) {
-        grouped.set(row.name, (grouped.get(row.name) ?? 0) + row.quantity);
-      }
-      function servingItem(name,label) {
-        const row = element("li", null, "table-menu-serving-item");
-        const source = photoFor(name);
-        if (source) {
-          const picture = element("img");
-          picture.src = source;
-          picture.alt = "";
-          picture.loading = "lazy";
-          picture.width = 38;
-          picture.height = 38;
-          row.append(picture);
-        }
-        row.append(element("span",label));
-        return row;
-      }
-      for (const [name,count] of grouped) items.append(servingItem(name,name + " × " + count));
-      if (key === "welcome") {
-        for (const row of shared) {
-          const count = participants(row, seated);
-          items.append(servingItem(row.name,title(row) + " · " + count + " чел."));
-        }
-      }
-      phase.append(items.children.length ? items : element("p", "Позиций пока нет.", "muted"));
-      timeline.append(phase);
-    }
-    article.append(timeline);
-  }
+  const board = installServiceBoard({get,element,photoFor,personalEntries,tableMenuStages,sharedSplit});
 
   function renderList() {
-    list.replaceChildren();
+    board.render(snapshot);
     if (!snapshot?.table_menu) return;
-    const admin = snapshot.admin;
-    let estimate = 0;
-    for (const table of [1,2]) {
-      if (!admin && guestTable(snapshot, snapshot.member) !== table) continue;
-      const seated = tableIds(snapshot, table);
-      const shared = sharedRows(table);
-      const people = admin ? seated : [snapshot.member];
-      const food = people.flatMap(personalEntries);
-      const personalTotal = food.reduce((sum,row) => sum + (cost(row) ?? 0), 0);
-      const preliminary = shared.filter(row => cost(row) == null || participants(row, seated) === 0).length;
-      const sharedTotal = shared.reduce((sum,row) => sum + (participants(row, seated) ? cost(row) ?? 0 : 0), 0);
-      const subtotal = personalTotal + sharedTotal;
-      if (admin) estimate += subtotal;
-      const article = element("article", null, "table-menu-card");
-      article.append(element("h3", "Стол " + table + " · " + seated.length + " гостей"));
-      if (admin) article.append(element("p", "Известная сумма: " + money(subtotal) + " · личное " + money(personalTotal)
-        + " · общее " + money(sharedTotal) + " · конкретные позиции у " + seated.filter(id => personalEntries(id).length).length + " из " + seated.length + " гостей."));
-      if (preliminary) article.append(element("p", "Общих позиций без полного расчёта: " + preliminary + ".", "muted"));
-      const risk = snapshot.table_menu.notes?.tables?.[table];
-      if (risk && admin) article.append(element("p", risk, "muted"));
-      renderTimeline(article, admin ? food : (snapshot.table_menu.serving ?? []).filter(row => row.table === table), shared, seated);
-      const details = element("details");
-      details.open = true;
-      details.append(element("summary", admin ? "Меню и сумма по гостям" : "Мои позиции и доли"));
-      for (const id of people) {
-        const person = snapshot.guests.find(guest => guest.id === id);
-        const meal = personalEntries(id);
-        const left = shared.map(row => ({ row, cents: share(row,id,seated) })).filter(entry => entry.cents != null);
-        const direct = meal.reduce((sum,row) => sum + (cost(row) ?? 0), 0);
-        const apportioned = left.reduce((sum,entry) => sum + entry.cents, 0);
-        const card = element("section", null, "table-menu-guest");
-        card.append(element("h4", person.name + " · место " + (snapshot.plan.seats.indexOf(id)+1)));
-        const rows = element("ul");
-        for (const row of meal) rows.append(element("li", title(row)));
-        for (const {row,cents} of left) rows.append(element("li", row.name + " · доля " + money(cents)));
-        if (!meal.length) card.append(element("p", "Конкретных личных позиций пока нет.", "muted"));
-        if (rows.children.length) card.append(rows);
-        const note = snapshot.table_menu.notes?.guests?.[id];
-        if (note) card.append(element("p", note, "muted"));
-        card.append(element("p", "По известным позициям: " + money(direct + apportioned)));
-        details.append(card);
-      }
-      article.append(details);
-      list.append(article);
-    }
-    get("table-menu-budget").textContent = admin
-      ? "Известные позиции: " + money(estimate) + " из 45 000 ₽. " +
-        (estimate <= 4500000 ? "Нераспределено: " + money(4500000-estimate) : "Превышение: " + money(estimate-4500000)) +
-        ". Неучтённые позиции и ресторанный сервис уточняются."
-      : "Здесь указан ваш выбор и доля в общих позициях. Заказ передаёт организатор.";
+    const personal = (snapshot.admin ? snapshot.plan.seats : [snapshot.member]).flatMap(personalEntries);
+    const shared = snapshot.table_menu.rows.filter(row => row.kind === "food" || (row.guest_ids ?? []).some(id => tableIds(snapshot,row.table).includes(id)));
+    const estimate = [...personal,...shared].reduce((sum,row) => sum + (cost(row) ?? 0),0);
+    get("table-menu-budget").textContent = snapshot.admin
+      ? money(estimate) + " учтено из 45 000 ₽ · " +
+        (estimate <= 4500000 ? money(4500000-estimate) + " осталось распределить" : "превышение " + money(estimate-4500000))
+      : "Посмотрите, что подадут на ваш стол, или выберите своё место.";
   }
 
   function showGuests(ids = []) {
     const type = fields.kind.value;
     const table = Number(fields.table.value);
     guests.hidden = type !== "alcohol";
-    get("shared-menu-food-hint").hidden = type !== "food";
+    get("shared-menu-food-hint").hidden = type === "alcohol";
     guests.replaceChildren();
     for (const id of tableIds(snapshot, table)) {
       const label = element("label");
@@ -184,7 +93,7 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
     editIndex = index;
     editRevision = snapshot.table_menu.revision;
     fields.table.value = row.table;
-    fields.kind.value = row.kind;
+    fields.kind.value = row.category === "drink" ? "drink" : row.kind;
     fields.name.value = row.name;
     fields.quantity.value = row.quantity ?? "";
     fields.price.value = row.price_cents == null ? "" : row.price_cents / 100;
@@ -245,10 +154,10 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
     if (!snapshot?.admin || !snapshot.table_menu || !fields.name.value.trim() || !fields.unit.value.trim()) return;
     const kind = fields.kind.value;
     const row = {
-      table: Number(fields.table.value), kind, name: fields.name.value.trim(),
+      table: Number(fields.table.value), kind: kind === "drink" ? "food" : kind, ...(kind === "drink" ? {category:"drink"} : {}), name: fields.name.value.trim(),
       unit: fields.unit.value.trim(), quantity: fields.quantity.value ? Number(fields.quantity.value) : null,
       price_cents: fields.price.value ? Math.round(Number(fields.price.value)*100) : null,
-      guest_ids: kind === "food" ? [] : [...guests.querySelectorAll("input:checked")].map(input => Number(input.value))
+      guest_ids: kind !== "alcohol" ? [] : [...guests.querySelectorAll("input:checked")].map(input => Number(input.value))
     };
     if (kind === "alcohol" && !row.guest_ids.length) {
       status.textContent = "Выберите гостей, которые делят эту позицию.";
