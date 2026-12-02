@@ -2,7 +2,7 @@ import { accountEmail, loginPassword } from "./login.js";
 import { catalogPhoto, loadCatalogGroups, setCatalogAccess, wishCatalog } from "./catalog.js?v=portions";
 import { installExtraOrders } from "./extra-orders.js?v=categories";
 import { installPersonalOrders } from "./personal-orders.js?v=confirm-guest-order";
-import { installTableMenu, tableMenuStages } from "./table-menu.js?v=analytics";
+import { installTableMenu, tableMenuStages } from "./table-menu.js?v=ceramic";
 import { servingPhase, servingZone } from "./serving-plan.js";
 import { menus, photos } from "./menu-data.js";
 import { googleCalendarUrl, calendarHref, animateChange, drinkGroups, tableZones } from "./event.js?v=analytics";
@@ -141,6 +141,10 @@ function overviewMeter(label, amount, max, value) {
 
 function renderOverview() {
   renderLayoutSummary();
+  const place = snapshot.plan.seats.indexOf(snapshot.member);
+  setText("overview-my-seat", place < 0 ? "К рассадке" : "Стол " + (seatTable(place) + 1) + " · место " + (place + 1));
+  setText("overview-hot-time","Горячее в " + tableMenuStages.find(([key]) => key === "hot")[1].split("–")[0]);
+  get("overview-ops").hidden = !snapshot.admin;
   const stages = selectedMenu == null || snapshot.table_menu ? [] : programStages();
   const metrics = !stages.length ? null :
     orderMetrics(stages.map((_, i) => rowsFor(selectedMenu, i)), rowsFor(selectedMenu, 6), drafts[selectedMenu].fee);
@@ -192,6 +196,15 @@ function renderOverview() {
       return row;
     }));
   if (metrics?.missingWeights) weight.append(element("p", "Без данных о весе: " + metrics.missingWeights + " позиций.", "muted"));
+  if (snapshot.table_menu) {
+    const schedule = element("ol",null,"overview-schedule");
+    for (const [,time,title] of tableMenuStages) {
+      const step = element("li");
+      step.append(element("time",time),element("span",title));
+      schedule.append(step);
+    }
+    weight.replaceChildren(schedule);
+  }
   const preferences = get("drink-analytics");
   if (fund?.records) {
     preferences.replaceChildren(...Object.entries(drinkPreferences).map(([key, label]) => {
@@ -658,6 +671,7 @@ function renderSeating() {
         photo.loading = "lazy";
         photo.width = 42;
         photo.height = 42;
+        photo.addEventListener("error", () => photo.remove(), { once: true });
         row.append(photo);
       }
       row.append(element("span",name + " × " + quantity + (unit ? " (" + unit + ")" : "") + (grams ? " · " + grams + " г/порция" : "")));
@@ -671,7 +685,7 @@ function renderSeating() {
     tableDetail.append(link);
   } else tableDetail.append(element("p", "Для этой зоны в текущем меню нет позиций."));
   setText("seats-status", planDraft ? "Черновик организатора. Выберите два места, чтобы поменять гостей."
-    : "Столы стоят рядом. Выберите место, чтобы открыть карточку гостя.");
+    : "Два соседних стола · 9 и 6 мест");
   const card = get("guest-card");
   card.replaceChildren(element("h3", "Место " + (selectedSeat + 1) + " · " + (guest?.profile?.[0] || nameOf(guestId))));
   const [start, middle, end] = splits.find(([first, , last]) => selectedSeat >= first && selectedSeat < last);
@@ -946,13 +960,14 @@ function showView(scroll = true) {
     if (link.dataset.nav === view) link.setAttribute("aria-current", "location");
     else link.removeAttribute("aria-current");
   });
+  get("workspace-more").dataset.current = String(["catalog","analytics","restaurant"].includes(view));
+  tableMenu.view(view);
   if (snapshot && view === "catalog") void setCatalogAccess(true);
   if (snapshot && view === "extra-orders") void extraOrders.openCatalog();
   if (snapshot && scroll) {
     if (servingAnchor) (get(raw) || panel).scrollIntoView({ block: "start" });
     else if (raw && target !== "overview") panel.scrollIntoView({ block: "start" });
     else window.scrollTo({ top: 0, behavior: "instant" });
-    if (raw) animateChange(panel);
   }
 }
 
@@ -993,7 +1008,7 @@ function renderOnline() {
   }
   if (entering) {
     showView();
-    if (!location.hash) get("layout-start-title").focus({ preventScroll: true });
+    if (!location.hash) get("workspace-title").focus({ preventScroll: true });
   }
 
   extraOrders.render(snapshot, nameOf);
@@ -1397,6 +1412,38 @@ get("my-seat").addEventListener("click", () => {
   renderSeating();
   get("seats").querySelector('[data-seat="' + index + '"]').focus();
   animateChange(get("guest-card"));
+});
+get("overview-my-seat").addEventListener("click", () => {
+  if (!snapshot) return;
+  const index = (planDraft?.seats ?? snapshot.plan.seats).indexOf(snapshot.member);
+  if (index < 0) return;
+  selectedSeat = index;
+  selectedTable = seatTable(index);
+  seatFilter = "";
+  renderSeating();
+});
+get("workspace-more").addEventListener("click",event => {
+  if (event.target.closest("a")) {
+    const more = get("workspace-more");
+    more.querySelector("summary")?.focus({preventScroll:true});
+    more.open = false;
+  }
+});
+document.addEventListener("keydown",event => {
+  const more = get("workspace-more");
+  if (event.key === "Escape" && more.open) {
+    const focused = more.contains(document.activeElement);
+    more.open = false;
+    if (focused) more.querySelector("summary")?.focus();
+  }
+});
+get("skip-content").addEventListener("click",event => {
+  event.preventDefault();
+  const target = snapshot ? [...document.querySelectorAll("#workspace > [data-view]")]
+    .find(section => !section.hidden && !section.classList.contains("view-off")) : get("account");
+  const heading = target?.querySelector("h1,h2") ?? (snapshot ? get("workspace") : get("account"));
+  heading.tabIndex = -1;
+  heading.focus();
 });
 for (const link of document.querySelectorAll("[data-calendar]")) {
   const href = calendarHref((navigator.userAgentData?.platform || "") + " " + navigator.userAgent);

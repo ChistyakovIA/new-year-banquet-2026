@@ -10,15 +10,16 @@
   <link rel="stylesheet" href="vendor/glisse-0.6.0.css">
   <link rel="stylesheet" href="styles.css?v=20261127-calendar">
   <link rel="stylesheet" href="dashboard.css?v=analytics">
+  <link rel="stylesheet" href="banquet-ui.css?v=ceramic">
   <link rel="stylesheet" href="grinch.css?v=2">
-  <script type="module" src="app.js?v=analytics"></script>
+  <script type="module" src="app.js?v=ceramic"></script>
 </head>
 <body>
+  <a class="skip-link" href="#account" id="skip-content">К содержанию</a>
   <main id="entrance" class="entrance">
     <div class="entrance-cover">
       <p class="entrance-date">25 декабря 2026 · 18:00</p>
       <h1>Новогодний<br>корпоратив</h1>
-      <p class="new-year-edition">Встречаем 2027</p>
       <p class="entrance-venue">«Моя узбечка»<br>Саратов, Соколовая, 10/16</p>
       <a class="calendar-action" href="banquet.ics" data-calendar>Сохранить в календарь</a>
     </div>
@@ -40,9 +41,9 @@
       <button id="switch-account" type="button" hidden>Войти под другим именем</button>
     </section>
   </main>
-  <main id="workspace" hidden>
+  <main id="workspace" tabindex="-1" hidden>
     <header class="workspace-bar">
-      <a class="workspace-brand" href="#overview">Новогодний корпоратив</a>
+      <a class="workspace-brand" href="#overview">Корпоратив <span>2027</span></a>
       <div class="session-bar">
         <p id="session-status" role="status"></p>
         <button id="logout" type="button" hidden>Выйти</button>
@@ -50,32 +51,33 @@
     </header>
     <nav id="workspace-nav" class="workspace-nav lg-glass" aria-label="Разделы сайта">
       <a href="#overview" data-nav="overview">Сводка</a>
-      <a href="#menu" data-nav="menu">Меню и подача</a>
+      <a href="#menu" data-nav="menu" aria-label="Меню и подача">Меню<span class="nav-long">&nbsp;и подача</span></a>
       <a href="#seating" data-nav="seating">Рассадка</a>
-      <a href="#catalog" data-nav="catalog">Каталог</a>
-      <a href="#extra-orders" data-nav="extra-orders" class="nav-extra-orders">Дозаказать</a>
-      <a href="#analytics" data-nav="analytics" id="analytics-link" hidden>Аналитика</a>
-      <a href="#restaurant" data-nav="restaurant" id="restaurant-link" hidden>Для ресторана</a>
+      <a href="#extra-orders" data-nav="extra-orders" class="nav-extra-orders">Дозаказ</a>
+      <details class="workspace-more" id="workspace-more">
+        <summary>Ещё</summary>
+        <div>
+          <a href="#catalog" data-nav="catalog">Каталог</a>
+          <a href="#analytics" data-nav="analytics" id="analytics-link" hidden>Аналитика</a>
+          <a href="#restaurant" data-nav="restaurant" id="restaurant-link" hidden>Для ресторана</a>
+        </div>
+      </details>
     </nav>
-    <section id="layout-start" class="panel layout-start" aria-labelledby="layout-start-title" hidden>
-      <h2 id="layout-start-title" tabindex="-1">Два стола рядом</h2>
-      <p class="muted">Стол 1 на 9 гостей, стол 2 на 6 гостей. Ниже — предпочтения по напиткам за каждым столом.</p>
-      <div id="layout-start-summary" class="table-preferences" aria-label="Предпочтения по напиткам"></div>
-      <div class="actions">
-        <a class="compare-shortcut" href="#menu">Открыть меню и подачу</a>
-        <a class="compare-shortcut" href="#seating">Посмотреть места</a>
-      </div>
-    </section>
     <section id="overview" data-view="overview" aria-labelledby="workspace-title">
       <header class="overview-hero">
         <div>
-          <p>25 декабря 2026 · 18:00–00:00</p>
-          <h1 id="workspace-title" tabindex="-1">Новогодний<br>корпоратив</h1>
-          <p class="new-year-edition">Встречаем 2027</p>
+          <h1 id="workspace-title" tabindex="-1">Новогодний корпоратив</h1>
+          <p class="overview-date">25 декабря 2026 · <span class="event-hours">18:00–00:00</span></p>
           <p>«Моя узбечка», Саратов, Соколовая, 10/16</p>
-          <a class="calendar-action lg-glass" href="banquet.ics" data-calendar>Сохранить в календарь</a>
+          <a class="calendar-action" href="banquet.ics" data-calendar>Сохранить в календарь</a>
         </div>
+        <img class="overview-image" src="dishes/invitation-table.webp" width="960" height="640" alt="" fetchpriority="high">
       </header>
+      <div class="overview-jump">
+        <div><span>Моё место</span><a id="overview-my-seat" href="#seating">К рассадке</a></div>
+        <div><span id="overview-hot-time">Горячее</span><a href="#menu">Смотреть подачу</a></div>
+        <div id="overview-ops" hidden><span>Организатору</span><a href="#analytics">Смета и статусы</a></div>
+      </div>
       <details class="calendar-options">
         <summary>Другой календарь</summary>
         <a href="banquet.ics">Файл .ics с напоминаниями за сутки и за час</a>
@@ -84,17 +86,16 @@
       </details>
       <div id="overview-facts" class="overview-facts" aria-label="Ключевые показатели"></div>
       <div class="overview-grid">
+        <section class="panel overview-service" aria-labelledby="portions-title">
+          <h2 id="portions-title">Подача по времени</h2>
+          <div id="serving-analytics"></div>
+        </section>
         <section class="panel" aria-labelledby="money-title">
           <h2 id="money-title">Деньги</h2>
           <div id="payments"></div>
           <h3>Смета по столам</h3>
           <div id="estimate"></div>
           <a href="#menu">Открыть расчёт по столам</a>
-        </section>
-        <section class="panel" aria-labelledby="portions-title">
-          <h2 id="portions-title">Еда и подача</h2>
-          <div id="serving-analytics"></div>
-          <a href="#menu">Открыть программу подачи</a>
         </section>
         <section class="panel" aria-labelledby="preferences-title">
           <h2 id="preferences-title">Напитки гостей</h2>
@@ -110,6 +111,11 @@
           </div>
         </section>
       </div>
+      <details id="layout-start" class="panel layout-start" hidden>
+        <summary id="layout-start-title">Два соседних стола</summary>
+        <div id="layout-start-summary" class="table-preferences" aria-label="Предпочтения по напиткам"></div>
+        <a href="#seating">Открыть рассадку</a>
+      </details>
       <section id="personal-orders" class="panel" aria-labelledby="personal-order-title">
         <h2 id="personal-order-title">Персональные заказы</h2>
         <p id="personal-order-summary"></p>
@@ -138,7 +144,6 @@
     <section id="menu" data-view="menu" class="panel" aria-labelledby="menu-title">
       <header class="service-hero">
         <h2 id="menu-title" tabindex="-1">Меню и подача</h2>
-        <p>25 декабря · два стола в «Моей узбечке»</p>
       </header>
       <div id="current-table-menu" hidden>
         <div class="service-summary">
@@ -256,14 +261,18 @@
       </div>
       <div class="seating-tools">
         <label>Подача на столе<select id="table-serving"></select></label>
-        <div id="seat-filter" class="seat-filters" role="group" aria-label="Предпочтения по напиткам"></div>
         <button id="my-seat" type="button" hidden>Моё место</button>
+        <details class="seating-filters">
+          <summary>Фильтр по напиткам</summary>
+          <div id="seat-filter" class="seat-filters" role="group" aria-label="Предпочтения по напиткам"></div>
+        </details>
       </div>
-      <p class="muted">Выберите время подачи и нажмите на одну из зон стола. Нажмите на место, чтобы посмотреть гостя.</p>
+      <div class="seating-workbench">
       <div id="seats" class="seats" aria-label="Места и зоны за столом"></div>
       <div class="seating-details">
         <div id="table-detail" class="table-detail"></div>
         <div id="guest-card" class="guest-card"></div>
+      </div>
       </div>
       <div id="allocation"></div>
       <div id="seating-review" hidden></div>
@@ -363,7 +372,8 @@
         <label>Статус<select id="analytics-status-filter"><option value="">Все гости</option><option value="pending">Ждёт подтверждения</option><option value="unpriced">Есть неизвестная цена</option><option value="missing-hot">Без горячего</option></select></label>
       </div>
       <p id="analytics-result-count" role="status"></p>
-      <div class="analytics-scroll" tabindex="0" aria-label="Таблица расходов по гостям">
+      <p class="analytics-mobile-note muted">Нажмите на фамилию, чтобы открыть меню и расходы гостя.</p>
+      <div class="analytics-scroll" aria-label="Таблица расходов по гостям">
         <table class="analytics-table">
           <thead><tr><th scope="col">Гость</th><th scope="col">Стол / место</th><th scope="col">Заказ</th><th scope="col">Взнос</th><th scope="col">Личное</th><th scope="col">Общее</th><th scope="col">Алкоголь</th><th scope="col">В смете</th><th scope="col">Дозаказ</th></tr></thead>
           <tbody id="analytics-rows"></tbody>

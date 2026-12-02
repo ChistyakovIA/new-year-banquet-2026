@@ -246,7 +246,7 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
     document.body.classList.add("printing-restaurant");
     try { window.print(); } finally { document.body.classList.remove("printing-restaurant"); }
   });
-  return { render(snapshot) {
+  return { render(snapshot, view = "all") {
     const first = !data || data.member !== snapshot?.member;
     data = snapshot?.table_menu ? snapshot : null;
     if (!data) {
@@ -261,7 +261,7 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
     if (first || !data.admin) table = seatsFor(data.plan,1).includes(data.member) ? 1 : 2;
     if (first) { activeStage = "welcome"; guestId = null; }
     if (guestId != null && !seatsFor(data.plan,table).includes(guestId)) guestId = null;
-    redraw();
-    renderRestaurant();
+    if (view === "menu" || view === "all") redraw();
+    if (view === "restaurant" || view === "all") renderRestaurant();
   }};
 }

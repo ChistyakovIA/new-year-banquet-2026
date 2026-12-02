@@ -1,4 +1,4 @@
-import { installServiceBoard } from "./service-board.js?v=analytics";
+import { installServiceBoard } from "./service-board.js?v=ceramic";
 import { servingPhase, tableMenuStages } from "./serving-plan.js";
 import { installGuestAnalytics } from "./guest-analytics.js";
 export { tableMenuStages };
@@ -25,6 +25,7 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
   const status = get("shared-menu-status");
   const actions = get("shared-menu-actions");
   let snapshot, editIndex = null, editRevision, saving = false, catalog = [], pricingStarted = false;
+  let activeView = "";
   const fields = form.elements;
 
   function catalogMatch(name) {
@@ -57,8 +58,8 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
   const analytics = installGuestAnalytics({get,element,personalEntries,sharedSplit,describeWish,drinkGroups});
 
   function renderList() {
-    board.render(snapshot);
-    analytics.render(snapshot);
+    board.render(snapshot,activeView);
+    if (!snapshot || activeView === "analytics") analytics.render(snapshot);
     if (!snapshot?.table_menu) return;
     const personal = (snapshot.admin ? snapshot.plan.seats : [snapshot.member]).flatMap(personalEntries);
     const shared = snapshot.table_menu.rows.filter(row => row.kind === "food" || (row.guest_ids ?? []).some(id => tableIds(snapshot,row.table).includes(id)));
@@ -170,7 +171,11 @@ export function installTableMenu({ get, element, loadCatalogGroups, persist, pho
     void commit(rows,snapshot.table_menu.revision);
   });
 
-  return { render(data) {
+  return { view(view) {
+    if (activeView === view) return;
+    activeView = view;
+    if (snapshot) renderList();
+  }, render(data) {
     const first = !snapshot;
     snapshot = data;
     panel.hidden = !data?.table_menu;
