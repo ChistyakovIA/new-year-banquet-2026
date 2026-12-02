@@ -1,4 +1,4 @@
-import { installServiceBoard } from "./service-board.js?v=service-board";
+import { installServiceBoard } from "./service-board.js?v=order-origin";
 
 const rubles = new Intl.NumberFormat("ru-RU", {
   style: "currency", currency: "RUB", maximumFractionDigits: 2

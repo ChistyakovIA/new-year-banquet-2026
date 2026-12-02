@@ -2,6 +2,14 @@ const cents = row => row.price_cents == null || row.quantity == null ? null : ro
 const money = new Intl.NumberFormat("ru-RU", { style:"currency",currency:"RUB",minimumFractionDigits:0,maximumFractionDigits:2 });
 const stageOf = row => row.stage === "drink" ? "welcome" : row.stage;
 const seatsFor = (plan, table) => table === 1 ? plan.seats.slice(0,9) : plan.seats.slice(9);
+const dishKey = name => name?.toLocaleLowerCase("ru-RU").replaceAll("ё","е").trim();
+
+export function orderSource(row, wish) {
+  if (row.source === "guest" || row.source === "menu_variant") return row.source;
+  const requested = [wish?.salad, wish?.hot, wish?.details?.food?.salad?.name, wish?.details?.food?.main?.name,
+    ...(wish?.details?.items ?? []).map(item => item.volume ? item.name + " · " + item.volume + " мл" : item.name)];
+  return requested.some(name => name && dishKey(name) === dishKey(row.name)) ? "guest" : null;
+}
 
 export function installServiceBoard({ get, element, photoFor, personalEntries, tableMenuStages, sharedSplit }) {
   const stages = [["welcome","К 18:00","Стол накрыт"], ...tableMenuStages.slice(1)];
@@ -11,7 +19,13 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
   const format = value => money.format(value / 100);
   const guestName = id => data.guests.find(guest => guest.id === id)?.name ?? "";
   const place = id => data.plan.seats.indexOf(id) + 1;
-  const ordersAt = id => personalEntries(id).map(row => ({...row, guestId:id}));
+  const ordersAt = id => {
+    const wish = data.wishes?.find(entry => entry.guest_id === id);
+    return personalEntries(id).map(row => ({...row,guestId:id,source:orderSource(row,wish)}));
+  };
+  const sourceLabel = row => row.source === "guest" ? "По просьбе гостя" :
+    row.source === "menu_variant" ? "Из выбранного варианта меню" : "";
+  const dishWithSource = row => row.name + (sourceLabel(row) ? " · " + sourceLabel(row) : "");
   const allShared = number => data.table_menu.rows.filter(row => row.table === number);
   const personalAt = (number, stage) => {
     if (data.admin || guestId != null) {
@@ -40,6 +54,11 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
       group.items.push(item);
       grouped.set(item.name,group);
     }
+    if (!data.admin && guestId == null) {
+      for (const item of ordersAt(data.member).filter(row => stageOf(row) === stage)) {
+        grouped.get(item.name)?.items.push(item);
+      }
+    }
     return [...(stage === "welcome" ? allShared(table) : []), ...grouped.values()];
   }
 
@@ -52,6 +71,7 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
     if (row.kind === "food") return "На общий стол";
     if (row.kind === "alcohol") return row.quantity == null ? "Бар · согласовать" : "На общий стол · алкоголь";
     const places = row.items.map(item => item.guestId).filter(id => id != null).map(place).sort((a,b) => a-b);
+    if (!data.admin && guestId == null) return "Личные порции";
     return places.length ? "К местам " + places.join(", ") : "Личные порции";
   }
 
@@ -84,7 +104,7 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
       for (const item of row.items.filter(item => item.guestId != null)) {
         const total = cents(item);
         people.append(element("li","Место " + place(item.guestId) + " · " + guestName(item.guestId) + " · " + qty(item) +
-          (total == null ? "" : " · " + format(total))));
+          (total == null ? "" : " · " + format(total)) + (sourceLabel(item) ? " · " + sourceLabel(item) : "")));
       }
       content.append(people);
     } else if (cents(row) != null) content.append(element("p","На весь стол · " + format(cents(row))));
@@ -138,6 +158,15 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
       card.addEventListener("click",() => openDish(row,card));
       const body = element("span",null,"service-dish-caption");
       body.append(element("small",destination(row)),element("strong",row.name),element("span",qty(row)));
+      const requests = row.items?.filter(item => item.source === "guest") ?? [];
+      if (requests.length) {
+        const names = [...new Set(requests.map(item => guestName(item.guestId)))];
+        body.append(element("small", "По просьбе: " + names.join(", "), "service-choice-origin"));
+      }
+      if (row.items?.some(item => item.source === "menu_variant")) {
+        const names = [...new Set(row.items.filter(item => item.source === "menu_variant").map(item => guestName(item.guestId)))];
+        body.append(element("small", "Из выбранного меню: " + names.join(", "), "service-choice-origin"));
+      }
       card.append(photo(row.name),body);
       grid.append(card);
     }
@@ -186,7 +215,7 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
         }
         for (const id of seated) {
           for (const row of ordersAt(id).filter(item => stageOf(item) === key)) {
-            rows.push(["Место " + place(id) + " · " + guestName(id),row.name,qty(row)]);
+            rows.push(["Место " + place(id) + " · " + guestName(id),dishWithSource(row),qty(row)]);
           }
         }
         if (!rows.length) continue;
@@ -201,7 +230,7 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
         const kitchenNote = /^нет заявленных|^ест всё|^не получено|^индивидуальный выбор не уточнён|^по анкете ограничений нет/i.test(limits) ? "" : limits;
         const servingNote = data.table_menu.notes?.guests?.[id]?.match(/^«Бахча»[^.]*\./i)?.[0] ?? "";
         return ["Место " + place(id) + " · " + guestName(id),
-          orders.length ? orders.map(row => row.name + " × " + row.quantity).join(", ") : "Личные блюда уточнить",
+          orders.length ? orders.map(row => row.name + " × " + row.quantity + (sourceLabel(row) ? " (" + sourceLabel(row).toLowerCase() + ")" : "")).join(", ") : "Личные блюда уточнить",
           [kitchenNote,servingNote].filter(Boolean).join(" ") || "—"];
       });
       board.append(element("h4","По гостям и особым отметкам"),
@@ -237,4 +266,3 @@ export function installServiceBoard({ get, element, photoFor, personalEntries, t
     renderRestaurant();
   }};
 }
-

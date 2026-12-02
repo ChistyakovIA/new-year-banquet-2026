@@ -2,7 +2,7 @@ import { accountEmail, loginPassword } from "./login.js";
 import { catalogPhoto, loadCatalogGroups, setCatalogAccess, wishCatalog } from "./catalog.js?v=portions";
 import { installExtraOrders } from "./extra-orders.js?v=categories";
 import { installPersonalOrders } from "./personal-orders.js";
-import { installTableMenu, tableMenuStages } from "./table-menu.js?v=service-board";
+import { installTableMenu, tableMenuStages } from "./table-menu.js?v=order-origin";
 import { menus, photos } from "./menu-data.js";
 import { googleCalendarUrl, calendarHref, animateChange, drinkGroups, tableZones } from "./event.js?v=dashboard-1";
 import { supabaseUrl, supabasePublishableKey } from "./config.js?v=20261127-catalog";
